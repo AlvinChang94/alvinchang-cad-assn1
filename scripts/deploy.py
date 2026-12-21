@@ -117,6 +117,11 @@ def build_site(outputs: dict, params: dict) -> bytes:
 
 
 def deploy_site(amplify, app_id: str, zip_bytes: bytes) -> None:
+    # A previous upload that died part-way leaves a PENDING job, which blocks new deployments.
+    for job in amplify.list_jobs(appId=app_id, branchName="main", maxResults=10)["jobSummaries"]:
+        if job["status"] in ("PENDING", "PROVISIONING", "RUNNING"):
+            log(f"Cancelling unfinished Amplify job {job['jobId']} ({job['status']})")
+            amplify.stop_job(appId=app_id, branchName="main", jobId=job["jobId"])
     for attempt in range(1, 4):
         dep = amplify.create_deployment(appId=app_id, branchName="main")
         log(f"Uploading site bundle ({len(zip_bytes) // 1024} KB) for Amplify job {dep['jobId']} (attempt {attempt})")
