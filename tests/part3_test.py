@@ -122,12 +122,12 @@ def main():
         # Test fixture: move dates so the sweep has something to do right now.
         now = time.time()
         iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))  # noqa: E731
-        loans_table.update_item(Key={"loanId": loans["reminder"]}, UpdateExpression="SET dueDate = :d",
-                                ExpressionAttributeValues={":d": iso(now + 20 * 3600)})
-        loans_table.update_item(Key={"loanId": loans["overdue"]}, UpdateExpression="SET dueDate = :d",
-                                ExpressionAttributeValues={":d": iso(now - 3600)})
-        loans_table.update_item(Key={"loanId": loans["expiry"]}, UpdateExpression="SET requestDate = :d",
-                                ExpressionAttributeValues={":d": iso(now - 72 * 3600)})
+        loans_table.update_item(Key={"loanId": loans["reminder"]}, UpdateExpression="SET dueDate = :d, updatedBy = :f",
+                                ExpressionAttributeValues={":d": iso(now + 20 * 3600), ":f": "test-fixture"})
+        loans_table.update_item(Key={"loanId": loans["overdue"]}, UpdateExpression="SET dueDate = :d, updatedBy = :f",
+                                ExpressionAttributeValues={":d": iso(now - 3600), ":f": "test-fixture"})
+        loans_table.update_item(Key={"loanId": loans["expiry"]}, UpdateExpression="SET requestDate = :d, updatedBy = :f",
+                                ExpressionAttributeValues={":d": iso(now - 72 * 3600), ":f": "test-fixture"})
         print("  (fixture) due dates set: reminder loan due in 20 h, overdue loan due 1 h ago, request made 72 h ago")
 
         first = invoke_sweeper(out["SweeperFunctionName"])
@@ -182,7 +182,7 @@ def main():
     print("\n[Requirement 4: photo check and recognition]")
     key = upload(staff, "image/jpeg", make_jpeg())
     a = wait_analysis(staff, key)
-    check("real JPEG accepted and labelled by Rekognition", a.get("status") == "OK",
+    check("real JPEG accepted, labelled by Rekognition and mapped to a category", a.get("status") == "OK" and a.get("suggestedCategory") == "Laptops",
           f"labels={a.get('labels')} suggested={a.get('suggestedCategory')}")
     fake = b"MZ this is not an image " * 100
     key2 = upload(staff, "image/jpeg", fake)
