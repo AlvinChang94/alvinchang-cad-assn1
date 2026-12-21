@@ -94,8 +94,15 @@ async function showHistory(loanId) {
 // ---------------------------------------------------------------- add equipment
 document.getElementById("f-category").innerHTML = CATEGORIES.map((c) => `<option>${escapeHtml(c)}</option>`).join("");
 
-photo.addEventListener("change", () => {
+const suggest = document.getElementById("f-suggest");
+let uploadedKey = null;
+
+// Upload as soon as a photo is chosen, then ask for the Rekognition result so the
+// form can suggest a category. Staff confirm or change it before saving.
+photo.addEventListener("change", async () => {
   const file = photo.files[0];
+  uploadedKey = null;
+  suggest.textContent = "";
   if (!file) { preview.hidden = true; return; }
   if (file.size > 5 * 1024 * 1024) {
     note(addMsg, "That photo is larger than 5 MB. Please choose a smaller one.", "error");
@@ -104,6 +111,34 @@ photo.addEventListener("change", () => {
   }
   preview.src = URL.createObjectURL(file);
   preview.hidden = false;
+  try {
+    suggest.textContent = "Uploading and analysing photo...";
+    uploadedKey = await uploadPhoto(file);
+    const id = uploadedKey.split("/")[1];
+    for (let i = 0; i < 10; i += 1) {
+      await new Promise((r) => setTimeout(r, 1200));
+      const a = await apiGet(`/uploads/${encodeURIComponent(id)}/analysis`);
+      if (a.status === "PENDING") continue;
+      if (a.status === "REJECTED") {
+        suggest.textContent = `Photo rejected: ${a.reason}`;
+        uploadedKey = null;
+        photo.value = "";
+        return;
+      }
+      const labels = (a.labels || []).slice(0, 6).join(", ");
+      if (a.suggestedCategory) {
+        document.getElementById("f-category").value = a.suggestedCategory;
+        suggest.textContent = `Suggested category: ${a.suggestedCategory} (detected: ${labels}). Change it if it is wrong.`;
+      } else {
+        suggest.textContent = `No category suggestion (detected: ${labels || "nothing recognisable"}). Please choose one.`;
+      }
+      return;
+    }
+    suggest.textContent = "Photo uploaded. Analysis is taking longer than usual; please choose the category yourself.";
+  } catch (err) {
+    suggest.textContent = "";
+    note(addMsg, err.message, "error");
+  }
 });
 
 async function uploadPhoto(file) {
@@ -122,8 +157,8 @@ form.addEventListener("submit", async (e) => {
   const submit = document.getElementById("add-submit");
   submit.disabled = true;
   try {
-    let imageKey = null;
-    if (photo.files[0]) {
+    let imageKey = uploadedKey;
+    if (photo.files[0] && !imageKey) {
       note(addMsg, "Uploading photo...");
       imageKey = await uploadPhoto(photo.files[0]);
     }
@@ -137,6 +172,8 @@ form.addEventListener("submit", async (e) => {
     note(addMsg, `Added "${item.name}" with ${item.totalUnits} unit(s). It is now in the catalogue.`, "ok");
     form.reset();
     preview.hidden = true;
+    uploadedKey = null;
+    suggest.textContent = "";
   } catch (err) {
     note(addMsg, err.message, "error");
   } finally {

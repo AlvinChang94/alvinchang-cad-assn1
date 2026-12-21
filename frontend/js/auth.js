@@ -116,7 +116,7 @@ async function renderNav() {
     `<li><a href="${href}"${here === href ? ' aria-current="page"' : ""}>${text}</a></li>`;
   let html = "";
   if (user) {
-    html += link("my-loans.html", "My loans");
+    html += link("my-loans.html", "My loans") + link("preferences.html", "Alerts");
     if (user.isStaff) html += link("staff.html", "Staff");
     html += `<li><span class="user-chip">${user.isStaff ? "Staff" : "Student"}: ${user.email.replace(/[<>&"]/g, "")}</span></li>`;
     html += `<li><button class="btn btn-outline btn-sm" type="button" id="sign-out">Sign out</button></li>`;
