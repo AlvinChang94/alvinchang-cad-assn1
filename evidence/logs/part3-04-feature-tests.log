@@ -1,0 +1,36 @@
+### 2026-12-21T13:37:03Z  Part 3 feature tests, campus sit, API https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+
+[Requirement 1: sign-up rules and roles]
+  PASS  sign-up with a non-school email is refused (PreSignUp trigger)  -> PreSignUp failed with error Please sign up with your school email address (mymail.nyp.edu.sg, nyp.edu.sg, cels.example.com)..
+  PASS  allowed-domain sign-up is confirmed and auto-added to 'students' (PostConfirmation trigger)  -> newstudent-255ddd@sit.cels.example.com groups=['students']
+
+[Requirement 2: notifications]
+  PASS  staff adds an item in 'Cameras'  -> test-drone-kit-0068-f3150a
+  (fixture) due dates set: reminder loan due in 20 h, overdue loan due 1 h ago, request made 72 h ago
+  FAIL  scheduled sweep run #1 does the work  -> {'errorMessage': 'An error occurred (ValidationException) when calling the Query operation: One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty string value. Key: dueDate', 'errorType': 'ClientError', 'requestId': '9119f8ec-49d4-4ff0-bfd0-79530f7c9534', 'stackTrace': ['  File "/var/task/sweeper.py", line 99, in lambda_handler\n    result = {"expired": expire_requests(now), "reminders": send_reminders(now), "overdue": mark_overdue(now)}\n', '  File "/var/task/sweeper.py", line 45, in expire_requests\n    for loan in _query("REQUESTED", Key("dueDate").gt(""), Attr("requestDate").lt(cutoff)):\n', '  File "/var/task/sweeper.py", line 35, in _query\n    page = loanops.loans.query(**kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/boto3/resources/factory.py", line 581, in do_action\n    response = action(self, *args, **kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/boto3/resources/action.py", line 88, in __call__\n    response = getattr(parent.meta.client, operation_name)(*args, **params)\n', '  File "/var/lang/lib/python3.12/site-packages/botocore/client.py", line 606, in _api_call\n    return self._make_api_call(operation_name, kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/botocore/context.py", line 123, in wrapper\n    return func(*args, **kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/botocore/client.py", line 1094, in _make_api_call\n    raise error_class(parsed_response, operation_name)\n']}
+  FAIL  sweep run #2 is idempotent (no duplicate reminders or alerts)  -> {'errorMessage': 'An error occurred (ValidationException) when calling the Query operation: One or more parameter values are not valid. The AttributeValue for a key attribute cannot contain an empty string value. Key: dueDate', 'errorType': 'ClientError', 'requestId': '37988aad-937d-41d1-8136-602a8af0a5c0', 'stackTrace': ['  File "/var/task/sweeper.py", line 99, in lambda_handler\n    result = {"expired": expire_requests(now), "reminders": send_reminders(now), "overdue": mark_overdue(now)}\n', '  File "/var/task/sweeper.py", line 45, in expire_requests\n    for loan in _query("REQUESTED", Key("dueDate").gt(""), Attr("requestDate").lt(cutoff)):\n', '  File "/var/task/sweeper.py", line 35, in _query\n    page = loanops.loans.query(**kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/boto3/resources/factory.py", line 581, in do_action\n    response = action(self, *args, **kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/boto3/resources/action.py", line 88, in __call__\n    response = getattr(parent.meta.client, operation_name)(*args, **params)\n', '  File "/var/lang/lib/python3.12/site-packages/botocore/client.py", line 606, in _api_call\n    return self._make_api_call(operation_name, kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/botocore/context.py", line 123, in wrapper\n    return func(*args, **kwargs)\n', '  File "/var/lang/lib/python3.12/site-packages/botocore/client.py", line 1094, in _make_api_call\n    raise error_class(parsed_response, operation_name)\n']}
+  FAIL  overdue loan is now OVERDUE
+  FAIL  stale request is now EXPIRED
+  FAIL  expired request released its unit (3 units - 2 on loan = 1 available)  -> availableUnits=0
+  notifications captured from the archive queue: 3
+     [cels-sit-user-notifications] New in Cameras: Test drone kit 0068  attrs={'category': 'Cameras', 'type': 'new_item'}
+     [cels-sit-user-notifications] Approved: Test drone kit 0068  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'approved'}
+     [cels-sit-user-notifications] Approved: Test drone kit 0068  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'approved'}
+  PASS  new-item alert published with category attribute
+  FAIL  due-date reminder addressed to the borrower (recipient = Cognito sub)
+  FAIL  overdue alert sent to the STAFF topic
+  FAIL  approval and expiry messages sent to the borrower
+  PASS  student saves category preferences  -> test-account
+  PASS  unknown category in preferences refused  -> 400
+
+[Requirement 4: audit trail]
+     history: 2026-12-21T13:37:16Z Loan requested (Test drone kit 0068) by student.test@sit.cels.example.com | 2026-12-21T13:37:17Z Status REQUESTED -> ON_LOAN by staff.test@sit.cels.example.com | 2026-12-21T13:37:18Z Loan updated by staff.test@sit.cels.example.com | 2026-12-21T13:37:53Z Status ON_LOAN -> RETURNED by staff.test@sit.cels.example.com
+  FAIL  audit trail records every status change with who did it  -> 4 entries
+  PASS  students cannot read the audit trail  -> 403
+
+[Requirement 4: photo check and recognition]
+  PASS  real JPEG accepted and labelled by Rekognition  -> labels=['Computer', 'Electronics', 'Pc', 'Laptop', 'Screen', 'Computer Hardware', 'Hardware', 'Monitor', 'Mailbox'] suggested=Electronics kits
+  PASS  file pretending to be a JPEG is rejected and deleted  -> The file is not a real JPEG, PNG or WebP image.
+  PASS  an item cannot be saved with the rejected photo  -> 400 Upload the photo before saving the item.
+
+SUMMARY: 10/19 checks passed

@@ -1,0 +1,40 @@
+### 2026-12-21T13:40:48Z  Part 3 feature tests, campus sit, API https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+
+[Requirement 1: sign-up rules and roles]
+  PASS  sign-up with a non-school email is refused (PreSignUp trigger)  -> PreSignUp failed with error Please sign up with your school email address (mymail.nyp.edu.sg, nyp.edu.sg, cels.example.com)..
+  PASS  allowed-domain sign-up is confirmed and auto-added to 'students' (PostConfirmation trigger)  -> newstudent-c9d7da@sit.cels.example.com groups=['students']
+
+[Requirement 2: notifications]
+  PASS  staff adds an item in 'Cameras'  -> test-drone-kit-c106-edf7aa
+  (fixture) due dates set: reminder loan due in 20 h, overdue loan due 1 h ago, request made 72 h ago
+  PASS  scheduled sweep run #1 does the work  -> {'expired': 1, 'reminders': 1, 'overdue': 1}
+  PASS  sweep run #2 is idempotent (no duplicate reminders or alerts)  -> {'expired': 0, 'reminders': 0, 'overdue': 0}
+  PASS  overdue loan is now OVERDUE
+  PASS  stale request is now EXPIRED
+  PASS  expired request released its unit (3 units - 2 on loan = 1 available)  -> availableUnits=1
+  notifications captured from the archive queue: 7
+     [cels-sit-user-notifications] Approved: Test drone kit c106  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'approved'}
+     [cels-sit-user-notifications] Request expired: Test drone kit c106  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'request_expired'}
+     [cels-sit-staff-alerts] OVERDUE: Test drone kit c106 (student.test@sit.cels.example.com)  attrs={'audience': 'staff', 'type': 'overdue'}
+     [cels-sit-user-notifications] Overdue: please return Test drone kit c106  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'overdue'}
+     [cels-sit-user-notifications] Approved: Test drone kit c106  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'approved'}
+     [cels-sit-user-notifications] New in Cameras: Test drone kit c106  attrs={'category': 'Cameras', 'type': 'new_item'}
+     [cels-sit-user-notifications] Reminder: Test drone kit c106 is due soon  attrs={'recipient': 'c4d81468-5091-708b-e0f7-cc0cc5ac14fe', 'type': 'due_reminder'}
+  PASS  new-item alert published with category attribute
+  PASS  due-date reminder addressed to the borrower (recipient = Cognito sub)
+  PASS  overdue alert sent to the STAFF topic
+  PASS  approval and expiry messages sent to the borrower
+  PASS  student saves category preferences  -> test-account
+  PASS  unknown category in preferences refused  -> 400
+
+[Requirement 4: audit trail]
+     history: 2026-12-21T13:41:03Z Loan requested (Test drone kit c106) by student.test@sit.cels.example.com | 2026-12-21T13:41:04Z Status REQUESTED -> ON_LOAN by staff.test@sit.cels.example.com | 2026-12-21T13:41:05Z Loan updated by test-fixture | 2026-12-21T13:41:08Z Status ON_LOAN -> OVERDUE by system:sweeper | 2026-12-21T13:41:38Z Status OVERDUE -> RETURNED by staff.test@sit.cels.example.com
+  PASS  audit trail records every status change with who did it  -> 5 entries
+  PASS  students cannot read the audit trail  -> 403
+
+[Requirement 4: photo check and recognition]
+  PASS  real JPEG accepted, labelled by Rekognition and mapped to a category  -> labels=['Computer', 'Electronics', 'Pc', 'Laptop', 'Screen', 'Computer Hardware', 'Hardware', 'Monitor', 'Mailbox'] suggested=Laptops
+  PASS  file pretending to be a JPEG is rejected and deleted  -> The file is not a real JPEG, PNG or WebP image.
+  PASS  an item cannot be saved with the rejected photo  -> 400 Upload the photo before saving the item.
+
+SUMMARY: 19/19 checks passed

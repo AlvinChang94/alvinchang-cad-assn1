@@ -1,0 +1,54 @@
+[21:34:50] Campus sit -> stack cels-sit in 862378119939/us-east-1, version 1.0.0+9ae9d8b
+[21:34:51] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/sit --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml
+Uploading to cels/sit/c8368c5a01533d786a8de0e3b74c5bc6  67863 / 67863.0  (100.00%)
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name <YOUR STACK NAME>
+[21:34:56] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name cels-sit --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=sit --parameter-overrides CampusId=sit CampusName=School of Information Technology LoanDays=7 RequestExpiryHours=48 ReminderHours=48 AllowedEmailDomains=mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com AlertEmail= LabRoleArn=arn:aws:iam::862378119939:role/LabRole
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - cels-sit
+[21:35:56] config.json: {"campusId": "sit", "campusName": "School of Information Technology", "version": "1.0.0+9ae9d8b", "apiUrl": "https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com", "cognitoDomain": "https://cels-sit-862378119939.auth.us-east-1.amazoncognito.com", "cognitoClientId": "199j46bs9l0ahs3p5il4tgiovm", "siteUrl": "https://main.d28im492gfq67y.amplifyapp.com"}
+Traceback (most recent call last):
+  File "C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\scripts\deploy.py", line 176, in <module>
+    main()
+  File "C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\scripts\deploy.py", line 169, in main
+    deploy_site(session.client("amplify"), outputs["AmplifyAppId"], build_site(outputs, params))
+  File "C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\scripts\deploy.py", line 121, in deploy_site
+    dep = amplify.create_deployment(appId=app_id, branchName="main")
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\site-packages\botocore\client.py", line 659, in _api_call
+    return self._make_api_call(operation_name, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\site-packages\botocore\context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\site-packages\botocore\client.py", line 1147, in _make_api_call
+    raise error_class(parsed_response, operation_name)
+botocore.errorfactory.BadRequestException: An error occurred (BadRequestException) when calling the CreateDeployment operation: The last job(deployment) 6 was not finished, please wait until it finish or use StopJob operation to cancel it before creating a new deployment.
+[21:36:15] Campus sit -> stack cels-sit in 862378119939/us-east-1, version 1.0.0+9ae9d8b
+[21:36:16] config.json: {"campusId": "sit", "campusName": "School of Information Technology", "version": "1.0.0+9ae9d8b", "apiUrl": "https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com", "cognitoDomain": "https://cels-sit-862378119939.auth.us-east-1.amazoncognito.com", "cognitoClientId": "199j46bs9l0ahs3p5il4tgiovm", "siteUrl": "https://main.d28im492gfq67y.amplifyapp.com"}
+[21:36:17] Cancelling unfinished Amplify job 6 (PENDING)
+[21:36:18] Cancelling unfinished Amplify job 5 (PENDING)
+[21:36:20] Uploading site bundle (35 KB) for Amplify job 7 (attempt 1)
+[21:36:37] Amplify deployment SUCCEED
+[21:36:37] Stack outputs:
+    AmplifyAppId                 d28im492gfq67y
+    ApiUrl                       https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+    AuditTableName               cels-sit-audit
+    CognitoDomain                https://cels-sit-862378119939.auth.us-east-1.amazoncognito.com
+    DashboardUrl                 https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#dashboards:name=cels-sit
+    EquipmentTableName           cels-sit-equipment
+    EventsDlqUrl                 https://sqs.us-east-1.amazonaws.com/862378119939/cels-sit-events-dlq
+    LoansTableName               cels-sit-loans
+    NotificationArchiveUrl       https://sqs.us-east-1.amazonaws.com/862378119939/cels-sit-notification-archive
+    OpsTopicArn                  arn:aws:sns:us-east-1:862378119939:cels-sit-ops-alarms
+    PhotosBucketName             cels-sit-photos-862378119939
+    ScriptsClientId              30ok0qgpl27pob56m6b4k457ln
+    SiteUrl                      https://main.d28im492gfq67y.amplifyapp.com
+    StaffTopicArn                arn:aws:sns:us-east-1:862378119939:cels-sit-staff-alerts
+    SweeperFunctionName          cels-sit-sweeper
+    UserPoolClientId             199j46bs9l0ahs3p5il4tgiovm
+    UserPoolId                   us-east-1_YpqcQ1Bq4
+    UserTopicArn                 arn:aws:sns:us-east-1:862378119939:cels-sit-user-notifications
