@@ -1,0 +1,155 @@
+[
+  {
+    "equipmentId": "cam-001",
+    "name": "Mirrorless camera kit (24MP)",
+    "category": "Cameras",
+    "description": "Full-frame mirrorless body with a 28-70mm lens, two batteries, charger and a 128GB card. Good for photography assignments and portfolio shoots.",
+    "imageUrl": "img/equipment/cam-001.svg",
+    "totalUnits": 4,
+    "availableUnits": 4
+  },
+  {
+    "equipmentId": "cam-002",
+    "name": "4K video camcorder",
+    "category": "Cameras",
+    "description": "Handheld 4K camcorder with optical image stabilisation, external mic input and a 3-hour battery. Ideal for interviews and short films.",
+    "imageUrl": "img/equipment/cam-002.svg",
+    "totalUnits": 3,
+    "availableUnits": 3
+  },
+  {
+    "equipmentId": "cam-003",
+    "name": "Action camera with mounts",
+    "category": "Cameras",
+    "description": "Waterproof 4K action camera with chest, helmet and handlebar mounts. Use it for sports, field trips and time-lapse projects.",
+    "imageUrl": "img/equipment/cam-003.svg",
+    "totalUnits": 5,
+    "availableUnits": 5
+  },
+  {
+    "equipmentId": "cam-004",
+    "name": "Studio tripod (fluid head)",
+    "category": "Cameras",
+    "description": "Aluminium tripod with a fluid video head and quick-release plate. Holds cameras up to 6kg; height 60-165cm.",
+    "imageUrl": "img/equipment/cam-004.svg",
+    "totalUnits": 6,
+    "availableUnits": 6
+  },
+  {
+    "equipmentId": "lap-001",
+    "name": "Performance laptop (RTX GPU)",
+    "category": "Laptops",
+    "description": "15-inch laptop with 32GB RAM and a dedicated RTX GPU. Pre-installed with Unity, Blender and VS Code for game and 3D projects.",
+    "imageUrl": "img/equipment/lap-001.svg",
+    "totalUnits": 6,
+    "availableUnits": 6
+  },
+  {
+    "equipmentId": "lap-002",
+    "name": "13-inch ultrabook",
+    "category": "Laptops",
+    "description": "Lightweight 13-inch laptop with 16GB RAM and a full-day battery. Best for presentations, coding and documentation work.",
+    "imageUrl": "img/equipment/lap-002.svg",
+    "totalUnits": 8,
+    "availableUnits": 8
+  },
+  {
+    "equipmentId": "lap-003",
+    "name": "Chromebook (loaner)",
+    "category": "Laptops",
+    "description": "Basic Chromebook for short-term use when your own laptop is under repair. Browser-based work only.",
+    "imageUrl": "img/equipment/lap-003.svg",
+    "totalUnits": 10,
+    "availableUnits": 10
+  },
+  {
+    "equipmentId": "vr-001",
+    "name": "Standalone VR headset",
+    "category": "VR headsets",
+    "description": "Untethered VR headset with two controllers, 128GB storage and a charging dock. Supports developer mode for sideloading your builds.",
+    "imageUrl": "img/equipment/vr-001.svg",
+    "totalUnits": 5,
+    "availableUnits": 5
+  },
+  {
+    "equipmentId": "vr-002",
+    "name": "PC VR headset with base stations",
+    "category": "VR headsets",
+    "description": "High-fidelity PC-tethered headset with two base stations and controllers. Requires a laptop with a dedicated GPU.",
+    "imageUrl": "img/equipment/vr-002.svg",
+    "totalUnits": 2,
+    "availableUnits": 2
+  },
+  {
+    "equipmentId": "vr-003",
+    "name": "AR glasses developer kit",
+    "category": "VR headsets",
+    "description": "See-through AR glasses with a compute puck and SDK access. Suitable for final-year AR prototypes.",
+    "imageUrl": "img/equipment/vr-003.svg",
+    "totalUnits": 2,
+    "availableUnits": 2
+  },
+  {
+    "equipmentId": "elk-001",
+    "name": "Arduino starter kit",
+    "category": "Electronics kits",
+    "description": "Microcontroller board with breadboard, jumper wires, LEDs, sensors, servo and a project booklet. Great for first IoT prototypes.",
+    "imageUrl": "img/equipment/elk-001.svg",
+    "totalUnits": 15,
+    "availableUnits": 15
+  },
+  {
+    "equipmentId": "elk-002",
+    "name": "Raspberry Pi 5 kit",
+    "category": "Electronics kits",
+    "description": "Single-board computer with 8GB RAM, case, power supply, 64GB microSD card and camera module.",
+    "imageUrl": "img/equipment/elk-002.svg",
+    "totalUnits": 10,
+    "availableUnits": 10
+  },
+  {
+    "equipmentId": "elk-003",
+    "name": "Portable oscilloscope",
+    "category": "Electronics kits",
+    "description": "Two-channel 100MHz handheld oscilloscope with probes and carry case, for debugging circuits and signals.",
+    "imageUrl": "img/equipment/elk-003.svg",
+    "totalUnits": 3,
+    "availableUnits": 3
+  },
+  {
+    "equipmentId": "evt-001",
+    "name": "Wireless microphone set",
+    "category": "Event gear",
+    "description": "Two wireless lavalier mics with a receiver that plugs into cameras or speakers. Range about 100m.",
+    "imageUrl": "img/equipment/evt-001.svg",
+    "totalUnits": 4,
+    "availableUnits": 4
+  },
+  {
+    "equipmentId": "evt-002",
+    "name": "Portable PA speaker",
+    "category": "Event gear",
+    "description": "Battery-powered PA speaker with Bluetooth, two mic inputs and a stand. Suits events of up to 150 people.",
+    "imageUrl": "img/equipment/evt-002.svg",
+    "totalUnits": 3,
+    "availableUnits": 3
+  },
+  {
+    "equipmentId": "evt-003",
+    "name": "Full HD projector",
+    "category": "Event gear",
+    "description": "1080p projector, 3,500 lumens, with HDMI and USB-C cables and a 100-inch pull-up screen.",
+    "imageUrl": "img/equipment/evt-003.svg",
+    "totalUnits": 3,
+    "availableUnits": 3
+  },
+  {
+    "equipmentId": "evt-004",
+    "name": "LED light panel kit",
+    "category": "Event gear",
+    "description": "Two dimmable bi-colour LED panels with stands and diffusers, for interviews, product shots and livestreams.",
+    "imageUrl": "img/equipment/evt-004.svg",
+    "totalUnits": 4,
+    "availableUnits": 4
+  }
+]

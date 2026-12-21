@@ -1,0 +1,50 @@
+### 2026-12-21T09:30:15Z  Part 1 hosting evidence for https://main.d28im492gfq67y.amplifyapp.com
+
+$ curl -sI http://main.d28im492gfq67y.amplifyapp.com/   (plain HTTP)
+HTTP/1.1 301 Moved Permanently
+Server: CloudFront
+Date: Mon, 21 Dec 2026 09:30:19 GMT
+Content-Type: text/html
+Content-Length: 167
+
+$ curl -sI https://main.d28im492gfq67y.amplifyapp.com/  (security + caching headers)
+HTTP/1.1 200 OK
+Content-Type: text/html
+Content-Length: 4826
+Connection: keep-alive
+Date: Mon, 21 Dec 2026 09:30:19 GMT
+content-security-policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+Server: AmazonS3
+Accept-Ranges: bytes
+ETag: "e632abf3538d6898fdadd41d12da9c6e"
+Last-Modified: Mon, 21 Dec 2026 09:30:07 GMT
+Cache-Control: no-cache
+strict-transport-security: max-age=31536000; includeSubDomains
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: camera=(), microphone=(), geolocation=()
+X-Cache: Miss from cloudfront
+Via: 1.1 7bcefe02457cf7668a37cd21e54ea7ee.cloudfront.net (CloudFront)
+X-Amz-Cf-Pop: SIN3-P4
+Alt-Svc: h3=":443"; ma=86400
+X-Amz-Cf-Id: lMJyptHnC-pinrOVgJfbXJonoqNl8Yoda7NF4SlJVPoU7kte1AEtTQ==
+
+$ curl -s -o /dev/null -w "%{http_code} %{size_download}B %{time_total}s" for each page
+/                            302 0B 0.301453s  content-type=
+index.html                   200 4826B 0.307051s  content-type=text/html
+catalogue.html               200 3185B 0.312774s  content-type=text/html
+help.html                    200 4276B 0.309925s  content-type=text/html
+css/styles.css               200 9855B 0.432180s  content-type=text/css
+js/catalogue.js              200 4298B 0.323453s  content-type=text/javascript
+data/equipment.json          200 5809B 0.318593s  content-type=application/json
+img/equipment/cam-001.svg    200 548B 0.477624s  content-type=image/svg+xml
+config.json                  200 167B 0.503938s  content-type=application/json
+does-not-exist.html          301 0B 0.280075s  content-type=
+
+$ curl -s https://main.d28im492gfq67y.amplifyapp.com/does-not-exist.html | grep "<h1>"
+
+$ curl -sI -H "Accept-Encoding: gzip, br" https://main.d28im492gfq67y.amplifyapp.com/css/styles.css | grep -i -E "content-encoding|cache-control|x-cache|via"
+Cache-Control: public, max-age=0, s-maxage=31536000
+X-Cache: Miss from cloudfront
+Via: 1.1 d592a724fe594b85e0a027b2882012dc.cloudfront.net (CloudFront)

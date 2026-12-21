@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Campus Equipment Loan System (CELS) - one stack per campus.
+  Part 1: static website hosting on AWS Amplify Hosting (HTTPS + managed CDN).
+
+Parameters:
+  CampusId:
+    Type: String
+    AllowedPattern: "^[a-z][a-z0-9]{1,9}$"
+    Description: Short lower-case id used in every resource name, e.g. sit or np2
+  CampusName:
+    Type: String
+    Default: School of Information Technology
+
+Resources:
+  # ---------------------------------------------------------------- Hosting
+  # CloudFront is not permitted in the Learner Lab, so the site is hosted on
+  # Amplify Hosting, which serves the files over HTTPS from a managed CDN.
+  SiteApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: !Sub cels-${CampusId}
+      Description: !Sub Campus Equipment Loan System - ${CampusName}
+      Platform: WEB
+      CustomRules:
+        # Unknown paths return the custom 404 page with a real 404 status.
+        - Source: /<*>
+          Target: /404.html
+          Status: "404"
+      CustomHeaders: |
+        customHeaders:
+          - pattern: '**'
+            headers:
+              - key: Strict-Transport-Security
+                value: max-age=31536000; includeSubDomains
+              - key: X-Content-Type-Options
+                value: nosniff
+              - key: X-Frame-Options
+                value: DENY
+              - key: Referrer-Policy
+                value: strict-origin-when-cross-origin
+              - key: Permissions-Policy
+                value: camera=(), microphone=(), geolocation=()
+              - key: Content-Security-Policy
+                value: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          - pattern: '**/*.html'
+            headers:
+              - key: Cache-Control
+                value: no-cache
+          - pattern: 'config.json'
+            headers:
+              - key: Cache-Control
+                value: no-cache
+          - pattern: 'img/**'
+            headers:
+              - key: Cache-Control
+                value: public, max-age=86400
+      Tags:
+        - Key: app
+          Value: cels
+        - Key: campus
+          Value: !Ref CampusId
+
+  SiteBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt SiteApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+      EnableAutoBuild: false
+      Tags:
+        - Key: app
+          Value: cels
+        - Key: campus
+          Value: !Ref CampusId
+
+Outputs:
+  AmplifyAppId:
+    Value: !GetAtt SiteApp.AppId
+  SiteUrl:
+    Value: !Sub https://main.${SiteApp.DefaultDomain}
