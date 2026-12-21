@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Campus Equipment Loan System (CELS) - one stack per campus.
-  Part 1: static website hosting on AWS Amplify Hosting (HTTPS + managed CDN).
+  Part 1: static website on AWS Amplify Hosting (HTTPS + managed CDN).
+  Part 2: DynamoDB, private photo bucket, Cognito sign-in, HTTP API + Lambda.
 
 Parameters:
   CampusId:
@@ -12,6 +13,34 @@ Parameters:
   CampusName:
     Type: String
     Default: School of Information Technology
+  LabRoleArn:
+    Type: String
+    Description: Learner Lab cannot create IAM roles, so every function uses LabRole
+  LoanDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 60
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 512
+    Timeout: 10
+    LoggingConfig:
+      LogFormat: JSON
+      ApplicationLogLevel: INFO
+    Environment:
+      Variables:
+        CAMPUS_ID: !Ref CampusId
+        EQUIPMENT_TABLE: !Ref EquipmentTable
+        LOANS_TABLE: !Ref LoansTable
+        PHOTOS_BUCKET: !Sub cels-${CampusId}-photos-${AWS::AccountId}
+        LOAN_DAYS: !Ref LoanDays
+    Tags:
+      app: cels
+      campus: !Ref CampusId
 
 Resources:
   # ---------------------------------------------------------------- Hosting
@@ -24,11 +53,11 @@ Resources:
       Description: !Sub Campus Equipment Loan System - ${CampusName}
       Platform: WEB
       CustomRules:
-        # Unknown paths return the custom 404 page with a real 404 status.
+        # Unknown paths return the custom 404 page.
         - Source: /<*>
           Target: /404.html
           Status: "404"
-      CustomHeaders: |
+      CustomHeaders: !Sub |
         customHeaders:
           - pattern: '**'
             headers:
@@ -43,7 +72,7 @@ Resources:
               - key: Permissions-Policy
                 value: camera=(), microphone=(), geolocation=()
               - key: Content-Security-Policy
-                value: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+                value: "default-src 'self'; img-src 'self' data: blob: https://cels-${CampusId}-photos-${AWS::AccountId}.s3.amazonaws.com; connect-src 'self' https://*.execute-api.${AWS::Region}.amazonaws.com https://cels-${CampusId}-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com https://cels-${CampusId}-photos-${AWS::AccountId}.s3.amazonaws.com; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
           - pattern: '**/*.html'
             headers:
               - key: Cache-Control
@@ -75,8 +104,291 @@ Resources:
         - Key: campus
           Value: !Ref CampusId
 
+  # ---------------------------------------------------------------- Data
+  EquipmentTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub cels-${CampusId}-equipment
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: equipmentId, AttributeType: S }
+        - { AttributeName: category, AttributeType: S }
+        - { AttributeName: nameLower, AttributeType: S }
+      KeySchema:
+        - { AttributeName: equipmentId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: category-name-index        # browse a category, sorted by name
+          KeySchema:
+            - { AttributeName: category, KeyType: HASH }
+            - { AttributeName: nameLower, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags:
+        - { Key: app, Value: cels }
+        - { Key: campus, Value: !Ref CampusId }
+
+  LoansTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub cels-${CampusId}-loans
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: loanId, AttributeType: S }
+        - { AttributeName: borrowerId, AttributeType: S }
+        - { AttributeName: requestDate, AttributeType: S }
+        - { AttributeName: loanStatus, AttributeType: S }
+        - { AttributeName: dueDate, AttributeType: S }
+        - { AttributeName: equipmentId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: loanId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: borrower-index             # "my loans", newest first
+          KeySchema:
+            - { AttributeName: borrowerId, KeyType: HASH }
+            - { AttributeName: requestDate, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: status-due-index           # staff queue; due/overdue sweeps
+          KeySchema:
+            - { AttributeName: loanStatus, KeyType: HASH }
+            - { AttributeName: dueDate, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+        - IndexName: equipment-index            # history of one item
+          KeySchema:
+            - { AttributeName: equipmentId, KeyType: HASH }
+            - { AttributeName: requestDate, KeyType: RANGE }
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [loanStatus, borrowerEmail, dueDate]
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags:
+        - { Key: app, Value: cels }
+        - { Key: campus, Value: !Ref CampusId }
+
+  # Private bucket for equipment photos. The browser uploads with a presigned
+  # POST and views photos through short-lived presigned GET URLs.
+  PhotosBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      BucketName: !Sub cels-${CampusId}-photos-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: tidy-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Sub "https://main.${SiteApp.DefaultDomain}"]
+            AllowedMethods: [POST]
+            AllowedHeaders: ["*"]
+            MaxAge: 600
+      Tags:
+        - { Key: app, Value: cels }
+        - { Key: campus, Value: !Ref CampusId }
+
+  PhotosBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PhotosBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt PhotosBucket.Arn
+              - !Sub "${PhotosBucket.Arn}/*"
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  # ---------------------------------------------------------------- Identity
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub cels-${CampusId}-users
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: false }
+      AccountRecoverySetting:
+        RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 10
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - { Name: email, AttributeDataType: String, Required: true, Mutable: true }
+        - { Name: name, AttributeDataType: String, Required: false, Mutable: true }
+      UserPoolTags: { app: cels, campus: !Ref CampusId }
+
+  StaffGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: staff
+      Description: Can add equipment, approve requests and record returns
+      Precedence: 1
+
+  StudentsGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref UserPool
+      GroupName: students
+      Description: Can request items and view their own loans
+      Precedence: 10
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Sub cels-${CampusId}-${AWS::AccountId}
+
+  # Browser client: authorisation-code flow with PKCE, no client secret.
+  WebClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: web
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub "https://main.${SiteApp.DefaultDomain}/callback.html"]
+      LogoutURLs: [!Sub "https://main.${SiteApp.DefaultDomain}/index.html"]
+      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      IdTokenValidity: 60
+      AccessTokenValidity: 60
+      RefreshTokenValidity: 1
+      TokenValidityUnits: { IdToken: minutes, AccessToken: minutes, RefreshToken: days }
+
+  # Client for test and admin scripts only. ADMIN_USER_PASSWORD_AUTH needs AWS
+  # credentials, so it cannot be used from a browser.
+  ScriptsClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: scripts
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_ADMIN_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      IdTokenValidity: 60
+      TokenValidityUnits: { IdToken: minutes }
+
+  # ---------------------------------------------------------------- API
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      FailOnWarnings: true
+      CorsConfiguration:
+        AllowOrigins: [!Sub "https://main.${SiteApp.DefaultDomain}"]
+        AllowHeaders: [authorization, content-type]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 200
+        ThrottlingRateLimit: 100
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience: [!Ref WebClient, !Ref ScriptsClient]
+      Tags:
+        app: cels
+        campus: !Ref CampusId
+
+  EquipmentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-equipment
+      Handler: equipment.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        List:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /equipment, Method: GET, Auth: { Authorizer: NONE } } }
+        Get:    { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/equipment/{id}", Method: GET, Auth: { Authorizer: NONE } } }
+        Create: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /equipment, Method: POST } }
+        Update: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/equipment/{id}", Method: PATCH } }
+
+  LoansFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-loans
+      Handler: loans.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        Create:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /loans, Method: POST } }
+        Mine:    { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /loans/mine, Method: GET } }
+        Queue:   { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /loans, Method: GET } }
+        GetOne:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/loans/{id}", Method: GET } }
+        Approve: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/loans/{id}/approve", Method: POST } }
+        Reject:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/loans/{id}/reject", Method: POST } }
+        Cancel:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/loans/{id}/cancel", Method: POST } }
+        Return:  { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/loans/{id}/return", Method: POST } }
+
+  UploadsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-uploads
+      Handler: uploads.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        Create: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /uploads, Method: POST } }
+
+  # Explicit log groups so logs are kept for 14 days instead of forever.
+  EquipmentLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${EquipmentFunction}", RetentionInDays: 14 }
+  LoansLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${LoansFunction}", RetentionInDays: 14 }
+  UploadsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/aws/lambda/${UploadsFunction}", RetentionInDays: 14 }
+
 Outputs:
   AmplifyAppId:
     Value: !GetAtt SiteApp.AppId
   SiteUrl:
     Value: !Sub https://main.${SiteApp.DefaultDomain}
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref WebClient
+  ScriptsClientId:
+    Value: !Ref ScriptsClient
+  CognitoDomain:
+    Value: !Sub https://cels-${CampusId}-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com
+  EquipmentTableName:
+    Value: !Ref EquipmentTable
+  LoansTableName:
+    Value: !Ref LoansTable
+  PhotosBucketName:
+    Value: !Ref PhotosBucket
