@@ -1,0 +1,16 @@
+# build output
+.build/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+
+# never commit credentials or local config
+.aws/
+.env
+.env.*
+*.pem
+credentials
+awsenv.sh
+samconfig.toml

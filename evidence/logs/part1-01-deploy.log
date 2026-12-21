@@ -1,0 +1,18 @@
+[17:29:13] Campus sit -> stack cels-sit in 862378119939/us-east-1, version 1.0.0+local
+[17:29:15] Creating artifact bucket cels-artifacts-862378119939-us-east-1
+[17:29:15] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/sit --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml
+
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name <YOUR STACK NAME>
+[17:29:17] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name cels-sit --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=sit --parameter-overrides CampusId=sit CampusName=School of Information Technology
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - cels-sit
+[17:29:59] config.json: {"campusId": "sit", "campusName": "School of Information Technology", "version": "1.0.0+local", "siteUrl": "https://main.d28im492gfq67y.amplifyapp.com"}
+[17:30:01] Uploading site bundle (20 KB) for Amplify job 1
+[17:30:06] Amplify deployment SUCCEED
+[17:30:06] Stack outputs:
+    AmplifyAppId                 d28im492gfq67y
+    SiteUrl                      https://main.d28im492gfq67y.amplifyapp.com

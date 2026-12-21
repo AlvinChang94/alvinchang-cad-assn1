@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalogue | Campus Equipment Loan System</title>
+  <meta name="description" content="Browse and search equipment available to borrow.">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1f4fa3"/><path d="M9 12h16v12H9z" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 12V9h8v3" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M9 17h16" stroke="#fff" stroke-width="2.4"/></svg>
+        <span>Equipment Loans<small data-campus-name>School of Information Technology</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="catalogue.html" aria-current="page">Catalogue</a></li>
+          <li><a href="help.html">Help &amp; contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section>
+      <div class="wrap">
+        <h1>Equipment catalogue</h1>
+        <p class="lead">Filter by category or search by name. Availability shows how many units are on the shelf right now.</p>
+
+        <form class="toolbar" role="search" id="search-form">
+          <div class="search">
+            <label for="q">Search equipment</label>
+            <input type="search" id="q" name="q" placeholder="e.g. camera, raspberry, projector" autocomplete="off">
+          </div>
+          <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+
+        <div role="group" aria-label="Filter by category">
+          <ul class="chips" id="category-chips"></ul>
+        </div>
+
+        <p class="result-count" id="result-count" aria-live="polite"></p>
+        <div class="notice" id="catalogue-msg" role="status"></div>
+        <div class="grid" id="catalogue-grid"></div>
+      </div>
+    </section>
+
+    <dialog id="item-dialog" aria-labelledby="dlg-title">
+      <div class="dialog-body">
+        <img id="dlg-img" src="" alt="" width="400" height="300" style="border-radius:8px">
+        <h2 id="dlg-title"></h2>
+        <p><span class="tag" id="dlg-cat"></span> <span class="stock" id="dlg-stock"></span></p>
+        <p id="dlg-desc"></p>
+        <div id="dlg-request"></div>
+        <div class="dialog-actions">
+          <button class="btn btn-outline" type="button" id="dlg-close">Close</button>
+        </div>
+      </div>
+    </dialog>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Campus Equipment Loan System &middot; IT Equipment Counter, Block L, Level 3</p>
+      <p><a href="help.html">Help &amp; contact</a> &middot; <span data-version></span></p>
+    </div>
+  </footer>
+  <script src="js/app.js" type="module"></script>
+  <script src="js/catalogue.js" type="module"></script>
+</body>
+</html>
