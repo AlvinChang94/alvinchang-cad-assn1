@@ -1,0 +1,6 @@
+cels-east: DRIFTED (2 drifted resources)
+   MODIFIED: HttpApiApiGatewayDefaultStage (AWS::ApiGatewayV2::Stage)
+   MODIFIED: SiteApp (AWS::Amplify::App)
+cels-sit: DRIFTED (2 drifted resources)
+   MODIFIED: HttpApiApiGatewayDefaultStage (AWS::ApiGatewayV2::Stage)
+   MODIFIED: SiteApp (AWS::Amplify::App)

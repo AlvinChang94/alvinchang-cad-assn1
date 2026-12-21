@@ -1,0 +1,10 @@
+### 2026-12-21T13:46:47Z  Campus isolation check: a loan made at one campus is invisible at the other
+  east  site=https://main.d3lren1s9ptq9e.amplifyapp.com  api=https://ruifk2b61a.execute-api.us-east-1.amazonaws.com  userPool=us-east-1_SG1CpPLia  table=cels-east-loans
+  sit   site=https://main.d28im492gfq67y.amplifyapp.com  api=https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com  userPool=us-east-1_YpqcQ1Bq4  table=cels-sit-loans
+  east: student.demo requests vr-001 -> 201 loan L3d809a4ee768573c3e2c451f
+  east : My loans for student.demo -> 1 loan(s) ['L3d809a4ee768573c3e2c451f']
+  east : vr-001 availableUnits = 4/5
+  sit  : My loans for student.demo -> 0 loan(s) []
+  sit  : vr-001 availableUnits = 5/5
+  a sit token used against the east API -> 401 (tokens from one campus are not accepted by another)
+  east: cancel the test request -> 200 CANCELLED

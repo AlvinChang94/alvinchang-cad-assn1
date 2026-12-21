@@ -1,0 +1,9 @@
+### 2026-12-21T13:42:17Z  Load test: 25 concurrent users for 60s
+API https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+Site https://main.d28im492gfq67y.amplifyapp.com
+
+Requests: 5629 in 60s = 93.4 req/s   status codes: {200: 5629}
+Error rate (5xx or network): 0.00%
+site  n= 1089  p50=   262 ms  p95=   286 ms  p99=   425 ms  max=   634 ms
+api   n= 4540  p50=   280 ms  p95=   315 ms  p99=   342 ms  max=  1859 ms
+(latency measured from Singapore to us-east-1, so ~200 ms of each figure is network round trip)
