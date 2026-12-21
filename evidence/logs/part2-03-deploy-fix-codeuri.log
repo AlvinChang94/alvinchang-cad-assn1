@@ -1,0 +1,25 @@
+[17:38:08] Campus sit -> stack cels-sit in 862378119939/us-east-1, version 1.0.0+25a05f6
+[17:38:09] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/sit --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml
+Uploading to cels/sit/422de766e9b55dc805a24f1f04da2946  10735 / 10735.0  (100.00%)
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name <YOUR STACK NAME>
+[17:38:12] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name cels-sit --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=sit --parameter-overrides CampusId=sit CampusName=School of Information Technology LabRoleArn=arn:aws:iam::862378119939:role/LabRole
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - cels-sit
+[17:39:00] config.json: {"campusId": "sit", "campusName": "School of Information Technology", "version": "1.0.0+25a05f6", "apiUrl": "https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com", "cognitoDomain": "https://cels-sit-862378119939.auth.us-east-1.amazoncognito.com", "cognitoClientId": "199j46bs9l0ahs3p5il4tgiovm", "siteUrl": "https://main.d28im492gfq67y.amplifyapp.com"}
+[17:39:00] Uploading site bundle (32 KB) for Amplify job 4
+[17:39:18] Amplify deployment SUCCEED
+[17:39:18] Stack outputs:
+    AmplifyAppId                 d28im492gfq67y
+    ApiUrl                       https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+    CognitoDomain                https://cels-sit-862378119939.auth.us-east-1.amazoncognito.com
+    EquipmentTableName           cels-sit-equipment
+    LoansTableName               cels-sit-loans
+    PhotosBucketName             cels-sit-photos-862378119939
+    ScriptsClientId              30ok0qgpl27pob56m6b4k457ln
+    SiteUrl                      https://main.d28im492gfq67y.amplifyapp.com
+    UserPoolClientId             199j46bs9l0ahs3p5il4tgiovm
+    UserPoolId                   us-east-1_YpqcQ1Bq4
