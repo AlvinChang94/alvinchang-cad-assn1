@@ -1,0 +1,4 @@
+{
+  "comment": "Release order. The first campus is the canary (pilot) and gets the full test suite.",
+  "order": ["east", "sit"]
+}

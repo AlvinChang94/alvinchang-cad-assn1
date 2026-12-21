@@ -1,0 +1,9 @@
+{
+  "CampusId": "east",
+  "CampusName": "East Campus (pilot)",
+  "LoanDays": "14",
+  "RequestExpiryHours": "48",
+  "ReminderHours": "24",
+  "AllowedEmailDomains": "mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com",
+  "AlertEmail": ""
+}
