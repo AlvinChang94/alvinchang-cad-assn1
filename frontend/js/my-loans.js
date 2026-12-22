@@ -1,0 +1,56 @@
+// My loans page: the API only ever returns the signed-in user's own loans.
+import { escapeHtml } from "./app.js";
+import { apiGet, apiPost, fmtDate, STATUS_LABEL } from "./api.js";
+import { currentUser, signIn } from "./auth.js";
+
+const body = document.getElementById("loans-body");
+const msg = document.getElementById("loans-msg");
+
+function show(text, kind = "info") {
+  msg.className = `notice ${kind}`;
+  msg.textContent = text;
+}
+
+async function load() {
+  try {
+    const { items } = await apiGet("/loans/mine");
+    if (!items.length) {
+      body.innerHTML = `<tr><td colspan="5">You have no loans yet. <a href="catalogue.html">Browse the catalogue</a>.</td></tr>`;
+      return;
+    }
+    body.innerHTML = items.map((l) => `
+      <tr>
+        <td>${escapeHtml(l.equipmentName)}</td>
+        <td><span class="badge ${escapeHtml(l.loanStatus)}">${STATUS_LABEL[l.loanStatus] || escapeHtml(l.loanStatus)}</span></td>
+        <td>${fmtDate(l.requestDate)}</td>
+        <td>${l.loanStatus === "REQUESTED" ? "Set when approved" : fmtDate(l.returnedAt || l.dueDate)}${l.returnedAt ? " (returned)" : ""}</td>
+        <td>${l.loanStatus === "REQUESTED"
+          ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(l.loanId)}">Cancel request</button>` : ""}</td>
+      </tr>`).join("");
+  } catch (err) {
+    body.innerHTML = "";
+    show(err.message, "error");
+  }
+}
+
+body.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-cancel]");
+  if (!btn) return;
+  btn.disabled = true;
+  try {
+    await apiPost(`/loans/${encodeURIComponent(btn.dataset.cancel)}/cancel`, {});
+    show("Request cancelled. The unit has been released.", "ok");
+    load();
+  } catch (err) {
+    show(err.message, "error");
+    btn.disabled = false;
+  }
+});
+
+if (!currentUser()) {
+  body.innerHTML = "";
+  show("Please sign in to see your loans.");
+  signIn();
+} else {
+  load();
+}

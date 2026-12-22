@@ -1,5 +1,5 @@
 // Catalogue page: category chips, search, result cards and a details dialog.
-import { escapeHtml } from "./app.js";
+import { escapeHtml, getConfig } from "./app.js";
 import { CATEGORIES, listEquipment } from "./data.js";
 
 const grid = document.getElementById("catalogue-grid");
@@ -108,6 +108,46 @@ grid.addEventListener("click", (e) => {
 });
 
 document.getElementById("dlg-close").addEventListener("click", () => dialog.close());
+
+// Part 2: once the live API exists, the details dialog offers a loan request.
+// One request token is created each time the dialog opens, so double-clicks and
+// automatic retries all map to the same loan on the server (idempotency).
+getConfig().then(async (cfg) => {
+  if (!cfg.apiUrl) return;
+  const { apiPost, fmtDate } = await import("./api.js");
+  const { currentUser, signIn } = await import("./auth.js");
+  hooks.renderRequest = (slot, item, reload) => {
+    if (!currentUser()) {
+      slot.innerHTML = `<button class="btn btn-primary" type="button">Sign in to request</button>`;
+      slot.querySelector("button").addEventListener("click", () => signIn(`/catalogue.html?category=${encodeURIComponent(item.category)}`));
+      return;
+    }
+    if (item.availableUnits < 1) {
+      slot.innerHTML = `<p class="notice info">All units are on loan. Check back later.</p>`;
+      return;
+    }
+    const token = crypto.randomUUID();
+    slot.innerHTML = `<button class="btn btn-primary" type="button">Request this item</button><div class="notice" role="status" aria-live="polite"></div>`;
+    const btn = slot.querySelector("button");
+    const out = slot.querySelector(".notice");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Requesting...";
+      try {
+        const loan = await apiPost("/loans", { equipmentId: item.equipmentId, requestToken: token }, { retry: true });
+        out.className = "notice ok";
+        out.innerHTML = `Requested. One unit is held for you while staff approve it (provisional due date ${escapeHtml(fmtDate(loan.dueDate))}). See <a href="my-loans.html">My loans</a>.`;
+        btn.textContent = "Requested";
+        reload();
+      } catch (err) {
+        out.className = "notice error";
+        out.textContent = err.message;
+        btn.textContent = "Request this item";
+        btn.disabled = err.status === 409;
+      }
+    });
+  };
+});
 
 renderChips();
 load();

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Staff | Campus Equipment Loan System</title>
+  <meta name="description" content="Manage equipment and loans.">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1f4fa3"/><path d="M9 12h16v12H9z" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 12V9h8v3" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M9 17h16" stroke="#fff" stroke-width="2.4"/></svg>
+        <span>Equipment Loans<small data-campus-name>School of Information Technology</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="catalogue.html">Catalogue</a></li>
+          <li><a href="help.html">Help &amp; contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section><div class="wrap">
+      <h1>Staff dashboard</h1>
+      <div class="notice" id="staff-guard" role="status"></div>
+
+      <div id="staff-content" hidden>
+        <h2 id="queue-heading">Loan queue</h2>
+        <div role="group" aria-labelledby="queue-heading">
+          <ul class="chips" id="queue-tabs">
+            <li><button type="button" class="chip" data-status="REQUESTED" aria-pressed="true">Requested</button></li>
+            <li><button type="button" class="chip" data-status="ON_LOAN" aria-pressed="false">On loan</button></li>
+            <li><button type="button" class="chip" data-status="OVERDUE" aria-pressed="false">Overdue</button></li>
+            <li><button type="button" class="chip" data-status="RETURNED" aria-pressed="false">Returned</button></li>
+          </ul>
+        </div>
+        <div class="notice" id="queue-msg" role="status" aria-live="polite"></div>
+        <div class="table-scroll">
+          <table class="data">
+            <caption class="visually-hidden">Loans with the selected status</caption>
+            <thead><tr><th scope="col">Item</th><th scope="col">Borrower</th><th scope="col">Requested</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="queue-body"></tbody>
+          </table>
+        </div>
+        <div id="history" class="panel" hidden style="margin-top:1rem"></div>
+
+        <h2 style="margin-top:2.5rem">Add equipment</h2>
+        <form id="add-form" class="panel" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="f-photo">Photo (JPEG, PNG or WebP, up to 5 MB)</label>
+              <input type="file" id="f-photo" accept="image/jpeg,image/png,image/webp">
+              <img id="f-preview" class="preview" alt="Preview of the selected photo" hidden>
+              <p class="hint" id="f-suggest" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="f-name">Name</label>
+              <input type="text" id="f-name" required minlength="3" maxlength="80">
+              <label for="f-category" style="margin-top:.8rem">Category</label>
+              <select id="f-category" required></select>
+              <label for="f-units" style="margin-top:.8rem">Number of units</label>
+              <input type="number" id="f-units" required min="1" max="500" value="1">
+            </div>
+          </div>
+          <div class="field" style="margin-top:1rem">
+            <label for="f-desc">Description</label>
+            <textarea id="f-desc" required minlength="10" maxlength="600"></textarea>
+          </div>
+          <div class="notice" id="add-msg" role="status" aria-live="polite"></div>
+          <button class="btn btn-primary" type="submit" id="add-submit">Add equipment</button>
+        </form>
+      </div>
+    </div></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Campus Equipment Loan System &middot; IT Equipment Counter, Block L, Level 3</p>
+      <p><a href="help.html">Help &amp; contact</a> &middot; <span data-version></span></p>
+    </div>
+  </footer>
+  <script src="js/app.js" type="module"></script>
+  <script src="js/auth.js" type="module"></script>
+  <script src="js/staff.js" type="module"></script>
+</body>
+</html>
