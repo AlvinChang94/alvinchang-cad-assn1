@@ -9,6 +9,7 @@ POST /loans/{id}/reject           staff          - REQUESTED -> REJECTED, releas
 POST /loans/{id}/cancel           owner          - REQUESTED -> CANCELLED, releases unit
 POST /loans/{id}/return           staff          - ON_LOAN/OVERDUE -> RETURNED, releases unit
 """
+import logging
 import re
 
 from boto3.dynamodb.conditions import Key
@@ -16,7 +17,10 @@ from boto3.dynamodb.conditions import Key
 from common.auth import get_user, require_staff
 from common.aws import LOAN_DAYS, iso_in, now_iso
 from common.http import ApiError, body_json, handle, respond
-from common import loanops
+from common import loanops, notify
+from common.subscriptions import ensure_subscription, get_prefs
+
+logger = logging.getLogger()
 
 TOKEN_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 STATUSES = ("REQUESTED", "ON_LOAN", "OVERDUE", "RETURNED", "REJECTED", "CANCELLED", "EXPIRED")
@@ -32,6 +36,12 @@ def create_loan(event):
     if not TOKEN_RE.match(token):
         raise ApiError(400, "BAD_INPUT", "requestToken must be 8-64 letters, digits or dashes.")
     status, loan = loanops.request_loan(user, equipment_id, token)
+    if status == 201 and not get_prefs(user.user_id).get("subscriptionArn"):
+        # First loan: subscribe the borrower's email so due-date reminders reach them.
+        try:
+            ensure_subscription(user)
+        except Exception:  # noqa: BLE001 - never fail the loan because of email set-up
+            logger.exception("could not create reminder subscription")
     return respond(status, loan)
 
 
@@ -68,6 +78,9 @@ def approve(event):
                               release_unit=False,
                               extra={"approvedAt": now_iso(), "approvedBy": staff.email,
                                      "dueDate": iso_in(days=LOAN_DAYS)})
+    notify.to_user(loan["borrowerId"], "approved", f"Approved: {loan['equipmentName']}",
+                   f"Your request for {loan['equipmentName']} was approved. Collect it from the IT Equipment "
+                   f"Counter. It is due back on {loan['dueDate'][:16].replace('T', ' ')} UTC.")
     return respond(200, loan)
 
 
@@ -76,6 +89,8 @@ def reject(event):
     reason = str(body_json(event).get("reason", ""))[:200]
     loan = loanops.transition(event["pathParameters"]["id"], ("REQUESTED",), "REJECTED", staff.email,
                               release_unit=True, extra={"rejectReason": reason or "Not approved"})
+    notify.to_user(loan["borrowerId"], "rejected", f"Not approved: {loan['equipmentName']}",
+                   f"Sorry, your request for {loan['equipmentName']} was not approved. Reason: {loan['rejectReason']}")
     return respond(200, loan)
 
 

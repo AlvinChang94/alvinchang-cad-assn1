@@ -1,4 +1,9 @@
 {
   "CampusId": "sit",
-  "CampusName": "School of Information Technology"
+  "CampusName": "School of Information Technology",
+  "LoanDays": "7",
+  "RequestExpiryHours": "48",
+  "ReminderHours": "48",
+  "AllowedEmailDomains": "mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com",
+  "AlertEmail": ""
 }

@@ -5,6 +5,7 @@ GET   /equipment/{id}            public  - one item
 POST  /equipment                 staff   - add an item (photo uploaded first via /uploads)
 PATCH /equipment/{id}            staff   - change description or add/remove units
 """
+import os
 import re
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,7 @@ from common.aws import CATEGORIES, EQUIPMENT_TABLE, PHOTOS_BUCKET, dynamodb, now
 from common.http import ApiError, body_json, handle, respond
 
 table = dynamodb.Table(EQUIPMENT_TABLE)
+uploads = dynamodb.Table(os.environ.get("UPLOADS_TABLE", "missing"))
 CATEGORY_INDEX = "category-name-index"
 PUBLIC_FIELDS = ("equipmentId", "name", "category", "description", "totalUnits", "availableUnits",
                  "imageUrl", "createdAt", "suggestedLabels")
@@ -105,6 +107,9 @@ def create_equipment(event):
             s3.head_object(Bucket=PHOTOS_BUCKET, Key=image_key)
         except ClientError as exc:
             raise ApiError(400, "BAD_IMAGE", "Upload the photo before saving the item.") from exc
+        check = uploads.get_item(Key={"imageKey": image_key}).get("Item") or {}
+        if check.get("status") == "REJECTED":
+            raise ApiError(400, "BAD_IMAGE", check.get("reason", "The photo was rejected."))
 
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:30]
     now = now_iso()

@@ -4,6 +4,8 @@ Description: >
   Campus Equipment Loan System (CELS) - one stack per campus.
   Part 1: static website on AWS Amplify Hosting (HTTPS + managed CDN).
   Part 2: DynamoDB, private photo bucket, Cognito sign-in, HTTP API + Lambda.
+  Part 3: roles and sign-up rules, SNS notifications, scheduled sweep, audit
+          trail, photo recognition, dead-letter queues, alarms and dashboard.
 
 Parameters:
   CampusId:
@@ -21,6 +23,26 @@ Parameters:
     Default: 7
     MinValue: 1
     MaxValue: 60
+  RequestExpiryHours:
+    Type: Number
+    Default: 48
+  ReminderHours:
+    Type: Number
+    Default: 48
+  SweepSchedule:
+    Type: String
+    Default: rate(1 hour)
+  AllowedEmailDomains:
+    Type: String
+    Default: mymail.nyp.edu.sg,nyp.edu.sg
+    Description: Comma-separated email domains allowed to self-register
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email subscribed to staff overdue alerts and ops alarms
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Globals:
   Function:
@@ -38,6 +60,16 @@ Globals:
         LOANS_TABLE: !Ref LoansTable
         PHOTOS_BUCKET: !Sub cels-${CampusId}-photos-${AWS::AccountId}
         LOAN_DAYS: !Ref LoanDays
+        USERS_TABLE: !Ref UsersTable
+        AUDIT_TABLE: !Ref AuditTable
+        UPLOADS_TABLE: !Ref UploadsTable
+        USER_TOPIC_ARN: !Ref UserTopic
+        STAFF_TOPIC_ARN: !Ref StaffTopic
+        SITE_URL: !Sub https://main.${SiteApp.DefaultDomain}
+        REQUEST_EXPIRY_HOURS: !Ref RequestExpiryHours
+        REMINDER_HOURS: !Ref ReminderHours
+        ALLOWED_EMAIL_DOMAINS: !Ref AllowedEmailDomains
+        NO_EMAIL_DOMAINS: cels.example.com
     Tags:
       app: cels
       campus: !Ref CampusId
@@ -112,6 +144,7 @@ Resources:
     Properties:
       TableName: !Sub cels-${CampusId}-equipment
       BillingMode: PAY_PER_REQUEST
+      StreamSpecification: { StreamViewType: NEW_AND_OLD_IMAGES }
       AttributeDefinitions:
         - { AttributeName: equipmentId, AttributeType: S }
         - { AttributeName: category, AttributeType: S }
@@ -137,6 +170,7 @@ Resources:
     Properties:
       TableName: !Sub cels-${CampusId}-loans
       BillingMode: PAY_PER_REQUEST
+      StreamSpecification: { StreamViewType: NEW_AND_OLD_IMAGES }
       AttributeDefinitions:
         - { AttributeName: loanId, AttributeType: S }
         - { AttributeName: borrowerId, AttributeType: S }
@@ -303,8 +337,11 @@ Resources:
       CorsConfiguration:
         AllowOrigins: [!Sub "https://main.${SiteApp.DefaultDomain}"]
         AllowHeaders: [authorization, content-type]
-        AllowMethods: [GET, POST, PATCH, OPTIONS]
+        AllowMethods: [GET, POST, PUT, PATCH, OPTIONS]
         MaxAge: 600
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogs.Arn
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency","integrationMs":"$context.integrationLatency","authError":"$context.authorizer.error","error":"$context.error.message"}'
       DefaultRouteSettings:
         ThrottlingBurstLimit: 200
         ThrottlingRateLimit: 100
@@ -359,6 +396,7 @@ Resources:
       CodeUri: ../backend/src/
       Events:
         Create: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /uploads, Method: POST } }
+        Analysis: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/uploads/{id}/analysis", Method: GET } }
 
   # Explicit log groups so logs are kept for 14 days instead of forever.
   EquipmentLogs:
@@ -370,6 +408,375 @@ Resources:
   UploadsLogs:
     Type: AWS::Logs::LogGroup
     Properties: { LogGroupName: !Sub "/aws/lambda/${UploadsFunction}", RetentionInDays: 14 }
+
+  # ================================================================ PART 3
+  # ---------------------------------------------------------------- More data
+  UsersTable:                       # notification preferences per user
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    Properties:
+      TableName: !Sub cels-${CampusId}-users
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: userId, AttributeType: S }]
+      KeySchema: [{ AttributeName: userId, KeyType: HASH }]
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags: [{ Key: app, Value: cels }, { Key: campus, Value: !Ref CampusId }]
+
+  AuditTable:                       # append-only change history, kept 1 year (TTL)
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    Properties:
+      TableName: !Sub cels-${CampusId}-audit
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: entityKey, AttributeType: S }
+        - { AttributeName: eventKey, AttributeType: S }
+      KeySchema:
+        - { AttributeName: entityKey, KeyType: HASH }
+        - { AttributeName: eventKey, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expireAt, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags: [{ Key: app, Value: cels }, { Key: campus, Value: !Ref CampusId }]
+
+  UploadsTable:                     # photo check / Rekognition results, kept 7 days (TTL)
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Delete
+    Properties:
+      TableName: !Sub cels-${CampusId}-uploads
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: imageKey, AttributeType: S }]
+      KeySchema: [{ AttributeName: imageKey, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: expireAt, Enabled: true }
+      SSESpecification: { SSEEnabled: true }
+      Tags: [{ Key: app, Value: cels }, { Key: campus, Value: !Ref CampusId }]
+
+  # ---------------------------------------------------------------- Messaging
+  UserTopic:                        # reminders + new-item alerts (filtered per subscriber)
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub cels-${CampusId}-user-notifications
+      DisplayName: Equipment Loans
+      Tags: [{ Key: app, Value: cels }, { Key: campus, Value: !Ref CampusId }]
+
+  StaffTopic:                       # overdue alerts for staff
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub cels-${CampusId}-staff-alerts
+      DisplayName: Equipment Loans Staff
+      Tags: [{ Key: app, Value: cels }, { Key: campus, Value: !Ref CampusId }]
+
+  OpsTopic:                         # CloudWatch alarms
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub cels-${CampusId}-ops-alarms
+      Tags: [{ Key: app, Value: cels }, { Key: campus, Value: !Ref CampusId }]
+
+  StaffAlertEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref StaffTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  OpsAlarmEmail:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties: { TopicArn: !Ref OpsTopic, Protocol: email, Endpoint: !Ref AlertEmail }
+
+  # Failed asynchronous work (scheduled sweep, stream batches) ends up here
+  # instead of being lost; an alarm fires when anything arrives.
+  EventsDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub cels-${CampusId}-events-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  # Copy of every notification, for support and for automated tests.
+  NotificationArchive:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub cels-${CampusId}-notification-archive
+      MessageRetentionPeriod: 345600
+      SqsManagedSseEnabled: false
+
+  NotificationArchivePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref NotificationArchive]
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt NotificationArchive.Arn
+            Condition: { ArnEquals: { "aws:SourceArn": [!Ref UserTopic, !Ref StaffTopic] } }
+
+  UserTopicArchive:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref UserTopic, Protocol: sqs, Endpoint: !GetAtt NotificationArchive.Arn }
+
+  StaffTopicArchive:
+    Type: AWS::SNS::Subscription
+    Properties: { TopicArn: !Ref StaffTopic, Protocol: sqs, Endpoint: !GetAtt NotificationArchive.Arn }
+
+  # ---------------------------------------------------------------- Functions
+  PreferencesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-preferences
+      Handler: preferences.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        Get: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /me/preferences, Method: GET } }
+        Put: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: /me/preferences, Method: PUT } }
+
+  AuditApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-audit-api
+      Handler: audit_api.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        History: { Type: HttpApi, Properties: { ApiId: !Ref HttpApi, Path: "/audit/{kind}/{id}", Method: GET } }
+
+  SweeperFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-sweeper
+      Handler: sweeper.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Timeout: 120
+      DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt EventsDLQ.Arn }
+      Events:
+        Schedule:
+          Type: Schedule
+          Properties:
+            Name: !Sub cels-${CampusId}-loan-sweep
+            Description: Expire stale requests, send due reminders, flag overdue loans
+            Schedule: !Ref SweepSchedule
+            RetryPolicy: { MaximumRetryAttempts: 2, MaximumEventAgeInSeconds: 3600 }
+
+  NewItemFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-new-item-alerts
+      Handler: streams.new_item_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        EquipmentInserts:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt EquipmentTable.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 25
+            MaximumRetryAttempts: 3
+            BisectBatchOnFunctionError: true
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            FilterCriteria: { Filters: [{ Pattern: '{"eventName": ["INSERT"]}' }] }
+            DestinationConfig: { OnFailure: { Type: SQS, Destination: !GetAtt EventsDLQ.Arn } }
+
+  AuditFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-audit-writer
+      Handler: streams.audit_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Events:
+        LoanChanges:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt LoansTable.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 50
+            MaximumRetryAttempts: 5
+            BisectBatchOnFunctionError: true
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            DestinationConfig: { OnFailure: { Type: SQS, Destination: !GetAtt EventsDLQ.Arn } }
+        EquipmentChanges:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt EquipmentTable.StreamArn
+            StartingPosition: TRIM_HORIZON
+            BatchSize: 50
+            MaximumRetryAttempts: 5
+            BisectBatchOnFunctionError: true
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            DestinationConfig: { OnFailure: { Type: SQS, Destination: !GetAtt EventsDLQ.Arn } }
+
+  PhotoCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-photo-check
+      Handler: photo_check.lambda_handler
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Timeout: 30
+      DeadLetterQueue: { Type: SQS, TargetArn: !GetAtt EventsDLQ.Arn }
+      Events:
+        Uploaded:
+          Type: S3
+          Properties:
+            Bucket: !Ref PhotosBucket
+            Events: s3:ObjectCreated:*
+            Filter: { S3Key: { Rules: [{ Name: prefix, Value: uploads/ }] } }
+
+  PreSignUpFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-pre-sign-up
+      Handler: cognito_triggers.pre_sign_up
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Timeout: 5
+      Events:
+        Trigger: { Type: Cognito, Properties: { UserPool: !Ref UserPool, Trigger: PreSignUp } }
+
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub cels-${CampusId}-post-confirmation
+      Handler: cognito_triggers.post_confirmation
+      Role: !Ref LabRoleArn
+      CodeUri: ../backend/src/
+      Timeout: 5
+      Events:
+        Trigger: { Type: Cognito, Properties: { UserPool: !Ref UserPool, Trigger: PostConfirmation } }
+
+  PreferencesLogs:     { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${PreferencesFunction}", RetentionInDays: 14 } }
+  AuditApiLogs:        { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${AuditApiFunction}", RetentionInDays: 14 } }
+  SweeperLogs:         { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${SweeperFunction}", RetentionInDays: 14 } }
+  NewItemLogs:         { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${NewItemFunction}", RetentionInDays: 14 } }
+  AuditLogs:           { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${AuditFunction}", RetentionInDays: 14 } }
+  PhotoCheckLogs:      { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${PhotoCheckFunction}", RetentionInDays: 14 } }
+  PreSignUpLogs:       { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${PreSignUpFunction}", RetentionInDays: 14 } }
+  PostConfirmLogs:     { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/aws/lambda/${PostConfirmationFunction}", RetentionInDays: 14 } }
+  ApiAccessLogs:       { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: !Sub "/cels/${CampusId}/api-access", RetentionInDays: 14 } }
+
+  # ---------------------------------------------------------------- Observability
+  ApiServerErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub cels-${CampusId}-api-5xx
+      AlarmDescription: API is returning server errors
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions: [{ Name: ApiId, Value: !Ref HttpApi }, { Name: Stage, Value: $default }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsTopic]
+      OKActions: [!Ref OpsTopic]
+
+  ApiLatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub cels-${CampusId}-api-latency-p95
+      AlarmDescription: 95th percentile API latency above 1.5 s for 10 minutes
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      Dimensions: [{ Name: ApiId, Value: !Ref HttpApi }, { Name: Stage, Value: $default }]
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 1500
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsTopic]
+
+  LoansErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub cels-${CampusId}-loans-function-errors
+      AlarmDescription: The loans function is failing (unhandled errors or throttles)
+      Metrics:
+        - Id: total
+          Expression: errors + throttles
+          ReturnData: true
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{ Name: FunctionName, Value: !Ref LoansFunction }] }
+            Period: 60
+            Stat: Sum
+        - Id: throttles
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{ Name: FunctionName, Value: !Ref LoansFunction }] }
+            Period: 60
+            Stat: Sum
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsTopic]
+      OKActions: [!Ref OpsTopic]
+
+  SweeperErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub cels-${CampusId}-sweeper-errors
+      AlarmDescription: The scheduled loan sweep failed (reminders/overdue alerts may be late)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref SweeperFunction }]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsTopic]
+
+  DlqAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub cels-${CampusId}-dead-letters
+      AlarmDescription: Events failed after all retries and are waiting in the dead-letter queue
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{ Name: QueueName, Value: !GetAtt EventsDLQ.QueueName }]
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref OpsTopic]
+
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub cels-${CampusId}
+      DashboardBody: !Sub |
+        {"widgets":[
+         {"type":"text","x":0,"y":0,"width":24,"height":2,"properties":{"markdown":"## Campus Equipment Loan System - ${CampusName} (${CampusId})\nAPI, functions, data and notifications. Alarms notify the ops topic."}},
+         {"type":"metric","x":0,"y":2,"width":8,"height":6,"properties":{"title":"API requests and errors","region":"${AWS::Region}","stat":"Sum","period":60,"view":"timeSeries",
+           "metrics":[["AWS/ApiGateway","Count","ApiId","${HttpApi}","Stage","$default"],[".","4xx",".",".",".","."],[".","5xx",".",".",".","."]]}},
+         {"type":"metric","x":8,"y":2,"width":8,"height":6,"properties":{"title":"API latency (ms)","region":"${AWS::Region}","period":60,"view":"timeSeries",
+           "metrics":[["AWS/ApiGateway","Latency","ApiId","${HttpApi}","Stage","$default",{"stat":"p50","label":"p50"}],["...",{"stat":"p95","label":"p95"}],["...",{"stat":"p99","label":"p99"}]]}},
+         {"type":"alarm","x":16,"y":2,"width":8,"height":6,"properties":{"title":"Alarms","alarms":["${ApiServerErrorsAlarm.Arn}","${ApiLatencyAlarm.Arn}","${LoansErrorsAlarm.Arn}","${SweeperErrorsAlarm.Arn}","${DlqAlarm.Arn}"]}},
+         {"type":"metric","x":0,"y":8,"width":8,"height":6,"properties":{"title":"Lambda errors","region":"${AWS::Region}","stat":"Sum","period":300,"view":"timeSeries",
+           "metrics":[["AWS/Lambda","Errors","FunctionName","${LoansFunction}"],["...","${EquipmentFunction}"],["...","${UploadsFunction}"],["...","${SweeperFunction}"],["...","${NewItemFunction}"],["...","${AuditFunction}"],["...","${PhotoCheckFunction}"]]}},
+         {"type":"metric","x":8,"y":8,"width":8,"height":6,"properties":{"title":"Lambda duration p95 (ms)","region":"${AWS::Region}","stat":"p95","period":300,"view":"timeSeries",
+           "metrics":[["AWS/Lambda","Duration","FunctionName","${LoansFunction}"],["...","${EquipmentFunction}"],["...","${PhotoCheckFunction}"]]}},
+         {"type":"metric","x":16,"y":8,"width":8,"height":6,"properties":{"title":"Concurrency and throttles","region":"${AWS::Region}","stat":"Maximum","period":60,"view":"timeSeries",
+           "metrics":[["AWS/Lambda","ConcurrentExecutions","FunctionName","${LoansFunction}"],["AWS/Lambda","Throttles","FunctionName","${LoansFunction}",{"stat":"Sum"}]]}},
+         {"type":"metric","x":0,"y":14,"width":8,"height":6,"properties":{"title":"DynamoDB capacity used","region":"${AWS::Region}","stat":"Sum","period":300,"view":"timeSeries",
+           "metrics":[["AWS/DynamoDB","ConsumedReadCapacityUnits","TableName","${EquipmentTable}"],[".","ConsumedWriteCapacityUnits",".","."],[".","ConsumedReadCapacityUnits",".","${LoansTable}"],[".","ConsumedWriteCapacityUnits",".","."]]}},
+         {"type":"metric","x":8,"y":14,"width":8,"height":6,"properties":{"title":"Loan contention (TransactionConflict)","region":"${AWS::Region}","stat":"Sum","period":60,"view":"timeSeries",
+           "metrics":[["AWS/DynamoDB","TransactionConflict","TableName","${EquipmentTable}"],[".","ConditionalCheckFailedRequests",".","."]]}},
+         {"type":"metric","x":16,"y":14,"width":8,"height":6,"properties":{"title":"Notifications and dead letters","region":"${AWS::Region}","stat":"Sum","period":300,"view":"timeSeries",
+           "metrics":[["AWS/SNS","NumberOfMessagesPublished","TopicName","${UserTopic.TopicName}"],[".",".",".","${StaffTopic.TopicName}"],["AWS/SQS","ApproximateNumberOfMessagesVisible","QueueName","${EventsDLQ.QueueName}",{"stat":"Maximum"}]]}}
+        ]}
 
 Outputs:
   AmplifyAppId:
@@ -392,3 +799,19 @@ Outputs:
     Value: !Ref LoansTable
   PhotosBucketName:
     Value: !Ref PhotosBucket
+  UserTopicArn:
+    Value: !Ref UserTopic
+  StaffTopicArn:
+    Value: !Ref StaffTopic
+  OpsTopicArn:
+    Value: !Ref OpsTopic
+  NotificationArchiveUrl:
+    Value: !Ref NotificationArchive
+  EventsDlqUrl:
+    Value: !Ref EventsDLQ
+  AuditTableName:
+    Value: !Ref AuditTable
+  SweeperFunctionName:
+    Value: !Ref SweeperFunction
+  DashboardUrl:
+    Value: !Sub https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=cels-${CampusId}
