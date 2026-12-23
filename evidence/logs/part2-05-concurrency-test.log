@@ -1,0 +1,28 @@
+### 2026-12-21T09:41:14Z  Concurrency test: 100 simultaneous requests for 1 unit(s)
+API https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+Created test item zz-concurrency-test-1b54-be77be with totalUnits=1, availableUnits=1
+
+First-attempt status codes: {201: 1, 409: 84, 503: 15}
+Final status codes (after client retries): {201: 1, 409: 99}
+Error codes: {'NO_UNITS': 99}
+Latency ms: p50=1291 p95=2350 max=2495
+
+DynamoDB after the race: availableUnits=0 totalUnits=1, loan records=1, distinct successful loanIds=1
+
+RESULT: PASS - expected exactly 1 x 201 and 99 x 409, availableUnits=0 and 1 loan record(s)
+Cleaned up zz-concurrency-test-1b54-be77be
+
+================================================================
+### 2026-12-21T09:42:09Z  Concurrency test: 100 simultaneous requests for 5 unit(s)
+API https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com
+Created test item zz-concurrency-test-12e8-3dd1b3 with totalUnits=5, availableUnits=5
+
+First-attempt status codes: {201: 5, 409: 55, 503: 40}
+Final status codes (after client retries): {201: 5, 409: 95}
+Error codes: {'NO_UNITS': 95}
+Latency ms: p50=867 p95=1967 max=2909
+
+DynamoDB after the race: availableUnits=0 totalUnits=5, loan records=5, distinct successful loanIds=5
+
+RESULT: PASS - expected exactly 5 x 201 and 95 x 409, availableUnits=0 and 5 loan record(s)
+Cleaned up zz-concurrency-test-12e8-3dd1b3

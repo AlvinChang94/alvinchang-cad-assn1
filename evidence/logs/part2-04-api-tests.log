@@ -1,0 +1,43 @@
+### 2026-12-21T09:40:51Z  API tests against https://kjn7tt0t12.execute-api.us-east-1.amazonaws.com (campus sit)
+
+[Catalogue]
+  PASS  anonymous user can browse the live catalogue  -> 200, 17 items
+  PASS  filter by category returns only that category  -> 200, 3 laptops
+  PASS  search by keyword  -> 200, ['Full HD projector']
+  PASS  unknown category is rejected  -> 400 BAD_CATEGORY
+
+[Roles: staff-only actions]
+  PASS  anonymous add-equipment refused  -> 401
+  PASS  student add-equipment refused  -> 403 STAFF_ONLY: Only staff can do this.
+  PASS  staff can add equipment  -> 201 id=zz-api-test-item-7b68-d4843a
+  PASS  student cannot get a photo upload URL  -> 403 STAFF_ONLY
+  PASS  upload of a non-image type refused  -> 400 BAD_TYPE
+  PASS  student cannot read the staff loan queue  -> 403 STAFF_ONLY
+
+[Loan lifecycle, idempotency and double-lending]
+  PASS  student requests the only unit  -> 201 Lc841872e5bc2083354945675
+  PASS  same request token again returns the SAME loan (no second unit taken)  -> 200 Lc841872e5bc2083354945675
+  PASS  second student refused: no units left  -> 409 NO_UNITS: Sorry, no units of this item are available right now.
+  PASS  availableUnits is 0 while the request is held  -> availableUnits=0
+  PASS  another student cannot read this loan  -> 404
+  PASS  student sees the loan in My loans  -> 1 loans
+  PASS  other student's My loans does not include it  -> 200
+  PASS  student cannot approve a loan  -> 403 STAFF_ONLY
+  PASS  staff approves: REQUESTED -> ON_LOAN with a due date  -> 200 due 2026-12-28T09:41:04Z
+  PASS  approving twice is refused (invalid state)  -> 409 INVALID_STATE
+  PASS  student cannot record a return  -> 403 STAFF_ONLY
+  PASS  staff records the return: ON_LOAN -> RETURNED  -> 200
+  PASS  recording the same return twice is refused  -> 409 INVALID_STATE
+  PASS  stock back to exactly 1 of 1 (not inflated by the double return)  -> 1/1
+
+[Cancel and reject release the unit]
+  PASS  a student cannot cancel someone else's request  -> 404
+  PASS  borrower cancels own request  -> 200
+  PASS  staff rejects a request  -> 200
+  PASS  unit released after cancel and reject  -> availableUnits=1
+  PASS  staff can remove the unit while it is on the shelf  -> 200 total=0
+  PASS  cannot remove more units than are on the shelf  -> 409 CANNOT_UPDATE
+
+Cleaned up test item zz-api-test-item-7b68-d4843a and 3 loan records
+
+SUMMARY: 30/30 checks passed
