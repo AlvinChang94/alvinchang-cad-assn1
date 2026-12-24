@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alerts | Campus Equipment Loan System</title>
+  <meta name="description" content="Choose which email alerts you receive.">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#1f4fa3"/><path d="M9 12h16v12H9z" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 12V9h8v3" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M9 17h16" stroke="#fff" stroke-width="2.4"/></svg>
+        <span>Equipment Loans<small data-campus-name>School of Information Technology</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="catalogue.html">Catalogue</a></li>
+          <li><a href="help.html">Help &amp; contact</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section><div class="wrap">
+      <h1>Email alerts</h1>
+      <p class="lead">You always get reminders before a loan is due and messages when a request is approved, rejected or overdue. You can also follow categories to hear about new equipment.</p>
+      <div class="notice" id="pref-status" role="status" aria-live="polite"></div>
+      <form id="pref-form" class="panel" hidden>
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend><strong>Tell me when new items are added in:</strong></legend>
+          <div id="pref-cats" class="form-grid" style="margin-top:.8rem"></div>
+        </fieldset>
+        <div class="notice" id="pref-msg" role="status" aria-live="polite"></div>
+        <button class="btn btn-primary" type="submit">Save preferences</button>
+      </form>
+    </div></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Campus Equipment Loan System &middot; IT Equipment Counter, Block L, Level 3</p>
+      <p><a href="help.html">Help &amp; contact</a> &middot; <span data-version></span></p>
+    </div>
+  </footer>
+  <script src="js/app.js" type="module"></script>
+  <script src="js/auth.js" type="module"></script>
+  <script src="js/preferences.js" type="module"></script>
+</body>
+</html>

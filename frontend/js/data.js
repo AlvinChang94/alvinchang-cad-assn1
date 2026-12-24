@@ -17,13 +17,14 @@ async function staticEquipment() {
   return staticCache;
 }
 
-export async function listEquipment({ category = "", q = "" } = {}) {
+export async function listEquipment({ category = "", q = "", fresh = false } = {}) {
   const cfg = await getConfig();
   if (cfg.apiUrl) {
     const { apiGet } = await import("./api.js");
     const params = new URLSearchParams();
     if (category) params.set("category", category);
     if (q) params.set("q", q);
+    if (fresh) params.set("t", Date.now()); // skip the short browser cache after a change
     const data = await apiGet(`/equipment?${params}`, { auth: false });
     return data.items;
   }

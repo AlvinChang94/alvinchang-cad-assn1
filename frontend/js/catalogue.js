@@ -56,7 +56,7 @@ function render(items) {
     </article>`).join("");
 }
 
-async function load() {
+async function load(fresh = false) {
   msg.className = "notice";
   msg.textContent = "";
   count.textContent = "Loading...";
@@ -67,7 +67,7 @@ async function load() {
   if (state.q) url.searchParams.set("q", state.q);
   history.replaceState(null, "", url);
   try {
-    render(await listEquipment(state));
+    render(await listEquipment({ ...state, fresh }));
   } catch (err) {
     count.textContent = "";
     grid.innerHTML = "";
@@ -103,7 +103,7 @@ grid.addEventListener("click", (e) => {
   document.getElementById("dlg-desc").textContent = item.description;
   const slot = document.getElementById("dlg-request");
   slot.innerHTML = "";
-  if (hooks.renderRequest) hooks.renderRequest(slot, item, load);
+  if (hooks.renderRequest) hooks.renderRequest(slot, item, () => load(true));
   dialog.showModal();
 });
 
