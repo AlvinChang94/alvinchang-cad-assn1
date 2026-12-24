@@ -1,0 +1,10 @@
+[17:48:44] Campus sit -> stack cels-sit in 862378119939/us-east-1, version 1.0.0+2912ce3
+[17:48:45] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/sit --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml
+Uploading to cels/sit/fcef92cea7dee7cd36082f9f3cb13f72  67908 / 67908.0  (100.00%)
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name <YOUR STACK NAME>
+[17:48:52] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name cels-sit --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=sit --parameter-overrides CampusId=sit CampusName=School of Information Technology LabRoleArn=arn:aws:iam::862378119939:role/LabRole
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete

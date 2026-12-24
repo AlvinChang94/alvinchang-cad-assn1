@@ -117,10 +117,24 @@ def build_site(outputs: dict, params: dict) -> bytes:
 
 
 def deploy_site(amplify, app_id: str, zip_bytes: bytes) -> None:
-    dep = amplify.create_deployment(appId=app_id, branchName="main")
-    log(f"Uploading site bundle ({len(zip_bytes) // 1024} KB) for Amplify job {dep['jobId']}")
-    put = requests.put(dep["zipUploadUrl"], data=zip_bytes, headers={"Content-Type": "application/zip"}, timeout=120)
-    put.raise_for_status()
+    for attempt in range(1, 4):
+        dep = amplify.create_deployment(appId=app_id, branchName="main")
+        log(f"Uploading site bundle ({len(zip_bytes) // 1024} KB) for Amplify job {dep['jobId']} (attempt {attempt})")
+        try:
+            put = requests.put(dep["zipUploadUrl"], data=zip_bytes, headers={"Content-Type": "application/zip"},
+                               timeout=120)
+            put.raise_for_status()
+            break
+        except requests.RequestException as exc:
+            # A dropped connection here happened once in testing; a new deployment job is safe to retry.
+            log(f"Upload failed ({exc.__class__.__name__}); retrying")
+            try:
+                amplify.stop_job(appId=app_id, branchName="main", jobId=dep["jobId"])
+            except Exception:  # noqa: BLE001 - a job that never started cannot be stopped
+                pass
+            time.sleep(5 * attempt)
+    else:
+        sys.exit("Site upload failed 3 times")
     amplify.start_deployment(appId=app_id, branchName="main", jobId=dep["jobId"])
     for _ in range(60):
         status = amplify.get_job(appId=app_id, branchName="main", jobId=dep["jobId"])["job"]["summary"]["status"]
