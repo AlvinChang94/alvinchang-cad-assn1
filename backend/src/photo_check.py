@@ -27,8 +27,8 @@ CATEGORY_LABELS = {
     "Cameras": {"Camera", "Digital Camera", "Video Camera", "Camera Lens", "Lens", "Tripod", "Webcam", "Photography"},
     "Laptops": {"Laptop", "Computer", "Pc", "Notebook", "Computer Hardware", "Computer Keyboard", "Monitor"},
     "VR headsets": {"Goggles", "Headset", "Vr Headset", "Glasses", "Virtual Reality", "Accessories"},
-    "Electronics kits": {"Electronics", "Circuit Board", "Printed Circuit Board", "Electronic Chip", "Hardware",
-                         "Wiring", "Oscilloscope", "Breadboard"},
+    "Electronics kits": {"Circuit Board", "Printed Circuit Board", "Electronic Chip", "Wiring", "Oscilloscope",
+                         "Breadboard", "Electrical Device", "Electronic Component"},
     "Event gear": {"Microphone", "Speaker", "Projector", "Lighting", "Spotlight", "Stage", "Audio", "Amplifier"},
 }
 
@@ -43,10 +43,11 @@ def real_type_ok(bucket: str, key: str) -> bool:
 
 def suggest_category(labels: list) -> tuple[str | None, float]:
     scores = {}
+    # Only the label itself counts, not its parents: generic parents such as
+    # "Electronics" are shared by laptops, cameras and kits alike.
     for label in labels:
-        names = {label["Name"]} | {p["Name"] for p in label.get("Parents", [])}
         for cat, vocab in CATEGORY_LABELS.items():
-            if names & vocab:
+            if label["Name"] in vocab:
                 scores[cat] = scores.get(cat, 0) + label["Confidence"]
     if not scores:
         return None, 0.0

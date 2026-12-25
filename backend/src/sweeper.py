@@ -24,8 +24,11 @@ REQUEST_EXPIRY_HOURS = float(os.environ.get("REQUEST_EXPIRY_HOURS", "48"))
 REMINDER_HOURS = float(os.environ.get("REMINDER_HOURS", "48"))
 
 
-def _query(status: str, key_cond, filter_expr=None) -> list:
-    kwargs = {"IndexName": "status-due-index", "KeyConditionExpression": Key("loanStatus").eq(status) & key_cond}
+def _query(status: str, key_cond=None, filter_expr=None) -> list:
+    cond = Key("loanStatus").eq(status)
+    if key_cond is not None:
+        cond = cond & key_cond
+    kwargs = {"IndexName": "status-due-index", "KeyConditionExpression": cond}
     if filter_expr is not None:
         kwargs["FilterExpression"] = filter_expr
     items, start = [], None
@@ -42,7 +45,7 @@ def _query(status: str, key_cond, filter_expr=None) -> list:
 def expire_requests(now: str) -> int:
     cutoff = iso_in(hours=-REQUEST_EXPIRY_HOURS)
     count = 0
-    for loan in _query("REQUESTED", Key("dueDate").gt(""), Attr("requestDate").lt(cutoff)):
+    for loan in _query("REQUESTED", filter_expr=Attr("requestDate").lt(cutoff)):
         try:
             loanops.transition(loan["loanId"], ("REQUESTED",), "EXPIRED", "system:sweeper", release_unit=True,
                                extra={"expiredAt": now})
