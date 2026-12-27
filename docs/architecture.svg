@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#334155"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#b45309"/></marker>
+    <style>
+      .grp{fill:#f8fafc;stroke:#cbd5e1;stroke-width:1.5;rx:14}
+      .grpt{font-weight:700;fill:#475569;font-size:12px;letter-spacing:.06em}
+      .box{stroke-width:1.5;rx:9}
+      .t{font-weight:700;fill:#0f172a}
+      .s{fill:#475569;font-size:11.5px}
+      .ln{stroke:#334155;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .ev{stroke:#b45309;stroke-width:1.6;fill:none;stroke-dasharray:6 4;marker-end:url(#b)}
+      .lb{fill:#334155;font-size:11px}
+      .lbe{fill:#b45309;font-size:11px}
+      .net{fill:#e0f2fe;stroke:#0284c7}
+      .cmp{fill:#ffedd5;stroke:#ea580c}
+      .dat{fill:#dbeafe;stroke:#2563eb}
+      .sec{fill:#fee2e2;stroke:#dc2626}
+      .msg{fill:#fce7f3;stroke:#db2777}
+      .ops{fill:#dcfce7;stroke:#16a34a}
+      .ml{fill:#ede9fe;stroke:#7c3aed}
+    </style>
+  </defs>
+
+  <text x="24" y="34" font-size="20" font-weight="700" fill="#0f172a">Campus Equipment Loan System: architecture (one stack per campus, us-east-1)</text>
+  <text x="24" y="56" class="s">Solid arrows: request/response calls. Dashed orange arrows: asynchronous events. Every Lambda function runs with LabRole.</text>
+
+  <!-- Users -->
+  <rect class="box" x="24" y="300" width="130" height="92" fill="#fff" stroke="#334155"/>
+  <text x="89" y="330" text-anchor="middle" class="t">Students</text>
+  <text x="89" y="348" text-anchor="middle" class="t">and staff</text>
+  <text x="89" y="370" text-anchor="middle" class="s">web browser</text>
+
+  <!-- Edge / web -->
+  <rect class="grp" x="190" y="80" width="250" height="160"/>
+  <text x="204" y="100" class="grpt">WEB TIER</text>
+  <rect class="box net" x="206" y="112" width="218" height="112"/>
+  <text x="315" y="138" text-anchor="middle" class="t">AWS Amplify Hosting</text>
+  <text x="315" y="158" text-anchor="middle" class="s">static site (HTML/CSS/JS) on a</text>
+  <text x="315" y="174" text-anchor="middle" class="s">managed CDN, HTTPS only, HSTS,</text>
+  <text x="315" y="190" text-anchor="middle" class="s">CSP + security headers,</text>
+  <text x="315" y="206" text-anchor="middle" class="s">per-campus config.json</text>
+
+  <!-- Identity -->
+  <rect class="grp" x="190" y="262" width="250" height="196"/>
+  <text x="204" y="282" class="grpt">IDENTITY</text>
+  <rect class="box sec" x="206" y="294" width="218" height="74"/>
+  <text x="315" y="318" text-anchor="middle" class="t">Amazon Cognito user pool</text>
+  <text x="315" y="336" text-anchor="middle" class="s">hosted UI, code flow + PKCE</text>
+  <text x="315" y="352" text-anchor="middle" class="s">groups: staff, students</text>
+  <rect class="box cmp" x="206" y="384" width="218" height="58"/>
+  <text x="315" y="406" text-anchor="middle" class="t">Lambda triggers</text>
+  <text x="315" y="424" text-anchor="middle" class="s">PreSignUp (school domains) / PostConfirm</text>
+
+  <!-- API -->
+  <rect class="grp" x="476" y="80" width="290" height="378"/>
+  <text x="490" y="100" class="grpt">API AND BUSINESS LOGIC</text>
+  <rect class="box sec" x="492" y="112" width="258" height="74"/>
+  <text x="621" y="136" text-anchor="middle" class="t">API Gateway HTTP API</text>
+  <text x="621" y="154" text-anchor="middle" class="s">JWT authoriser (Cognito), CORS = site only,</text>
+  <text x="621" y="170" text-anchor="middle" class="s">throttling 100 rps / burst 200, access logs</text>
+  <rect class="box cmp" x="492" y="204" width="258" height="238"/>
+  <text x="621" y="228" text-anchor="middle" class="t">AWS Lambda (Python 3.12, arm64)</text>
+  <text x="510" y="254" class="s">equipment  - catalogue, search, add, edit</text>
+  <text x="510" y="276" class="s">loans      - request (transaction), approve,</text>
+  <text x="510" y="292" class="s">                    reject, cancel, return</text>
+  <text x="510" y="314" class="s">uploads    - presigned POST, analysis result</text>
+  <text x="510" y="336" class="s">preferences - SNS filter policy per user</text>
+  <text x="510" y="358" class="s">audit-api  - change history (staff)</text>
+  <text x="510" y="386" class="s">role check in every function</text>
+  <text x="510" y="402" class="s">(defence in depth), JSON logs,</text>
+  <text x="510" y="418" class="s">idempotent loan requests</text>
+
+  <!-- Data -->
+  <rect class="grp" x="802" y="80" width="250" height="378"/>
+  <text x="816" y="100" class="grpt">DATA (ENCRYPTED, PITR)</text>
+  <rect class="box dat" x="818" y="112" width="218" height="182"/>
+  <text x="927" y="136" text-anchor="middle" class="t">Amazon DynamoDB</text>
+  <text x="927" y="152" text-anchor="middle" class="s">on-demand capacity</text>
+  <text x="834" y="176" class="s">equipment  + category-name-index</text>
+  <text x="834" y="196" class="s">loans  + borrower / status-due /</text>
+  <text x="834" y="212" class="s">             equipment indexes</text>
+  <text x="834" y="232" class="s">users (alert preferences)</text>
+  <text x="834" y="252" class="s">audit (append-only, TTL 1 year)</text>
+  <text x="834" y="272" class="s">uploads (photo checks, TTL 7 days)</text>
+  <rect class="box dat" x="818" y="312" width="218" height="74"/>
+  <text x="927" y="336" text-anchor="middle" class="t">Amazon S3 photos bucket</text>
+  <text x="927" y="354" text-anchor="middle" class="s">private, versioned, TLS-only,</text>
+  <text x="927" y="370" text-anchor="middle" class="s">CORS = site origin only</text>
+  <rect class="box ml" x="818" y="400" width="218" height="44"/>
+  <text x="927" y="420" text-anchor="middle" class="t">Amazon Rekognition</text>
+  <text x="927" y="436" text-anchor="middle" class="s">labels + moderation</text>
+
+  <!-- Events -->
+  <rect class="grp" x="476" y="488" width="576" height="146"/>
+  <text x="490" y="508" class="grpt">EVENT-DRIVEN PROCESSING</text>
+  <rect class="box ops" x="492" y="520" width="120" height="98"/>
+  <text x="552" y="546" text-anchor="middle" class="t">EventBridge</text>
+  <text x="552" y="564" text-anchor="middle" class="s">rule, every hour</text>
+  <rect class="box cmp" x="632" y="520" width="128" height="98"/>
+  <text x="696" y="544" text-anchor="middle" class="t">sweeper</text>
+  <text x="696" y="562" text-anchor="middle" class="s">expire requests,</text>
+  <text x="696" y="578" text-anchor="middle" class="s">due reminders,</text>
+  <text x="696" y="594" text-anchor="middle" class="s">mark overdue</text>
+  <rect class="box cmp" x="776" y="520" width="128" height="98"/>
+  <text x="840" y="544" text-anchor="middle" class="t">stream Lambdas</text>
+  <text x="840" y="562" text-anchor="middle" class="s">new-item alerts,</text>
+  <text x="840" y="578" text-anchor="middle" class="s">audit writer</text>
+  <text x="840" y="594" text-anchor="middle" class="s">(partial batch retry)</text>
+  <rect class="box cmp" x="920" y="520" width="116" height="98"/>
+  <text x="978" y="544" text-anchor="middle" class="t">photo-check</text>
+  <text x="978" y="562" text-anchor="middle" class="s">magic bytes,</text>
+  <text x="978" y="578" text-anchor="middle" class="s">moderation,</text>
+  <text x="978" y="594" text-anchor="middle" class="s">suggest category</text>
+
+  <!-- Messaging -->
+  <rect class="grp" x="1088" y="80" width="172" height="554"/>
+  <text x="1102" y="100" class="grpt">MESSAGING</text>
+  <rect class="box msg" x="1102" y="112" width="144" height="92"/>
+  <text x="1174" y="134" text-anchor="middle" class="t">SNS: user topic</text>
+  <text x="1174" y="152" text-anchor="middle" class="s">1 email sub per user,</text>
+  <text x="1174" y="168" text-anchor="middle" class="s">filter: recipient OR</text>
+  <text x="1174" y="184" text-anchor="middle" class="s">followed categories</text>
+  <rect class="box msg" x="1102" y="220" width="144" height="60"/>
+  <text x="1174" y="244" text-anchor="middle" class="t">SNS: staff alerts</text>
+  <text x="1174" y="262" text-anchor="middle" class="s">overdue loans</text>
+  <rect class="box msg" x="1102" y="296" width="144" height="60"/>
+  <text x="1174" y="320" text-anchor="middle" class="t">SQS archive</text>
+  <text x="1174" y="338" text-anchor="middle" class="s">copy of every message</text>
+  <rect class="box msg" x="1102" y="372" width="144" height="76"/>
+  <text x="1174" y="396" text-anchor="middle" class="t">SQS dead-letter</text>
+  <text x="1174" y="414" text-anchor="middle" class="s">failed async events</text>
+  <text x="1174" y="430" text-anchor="middle" class="s">after retries</text>
+  <rect class="box msg" x="1102" y="464" width="144" height="60"/>
+  <text x="1174" y="488" text-anchor="middle" class="t">SNS: ops alarms</text>
+  <text x="1174" y="506" text-anchor="middle" class="s">alarm notifications</text>
+  <rect class="box" x="1102" y="540" width="144" height="78" fill="#fff" stroke="#334155"/>
+  <text x="1174" y="566" text-anchor="middle" class="t">Email inboxes</text>
+  <text x="1174" y="584" text-anchor="middle" class="s">students, staff,</text>
+  <text x="1174" y="600" text-anchor="middle" class="s">operators</text>
+
+  <!-- Observability -->
+  <rect class="grp" x="190" y="488" width="250" height="146"/>
+  <text x="204" y="508" class="grpt">OBSERVABILITY</text>
+  <rect class="box ops" x="206" y="520" width="218" height="98"/>
+  <text x="315" y="544" text-anchor="middle" class="t">Amazon CloudWatch</text>
+  <text x="315" y="562" text-anchor="middle" class="s">dashboard, 5 alarms (5xx, p95</text>
+  <text x="315" y="578" text-anchor="middle" class="s">latency, loans errors/throttles,</text>
+  <text x="315" y="594" text-anchor="middle" class="s">sweeper errors, DLQ depth),</text>
+  <text x="315" y="610" text-anchor="middle" class="s">JSON logs kept 14 days</text>
+
+  <!-- Automation strip -->
+  <rect class="grp" x="24" y="664" width="1236" height="112"/>
+  <text x="38" y="684" class="grpt">AUTOMATION (PART 4): SAME TEMPLATE FOR EVERY CAMPUS</text>
+  <rect class="box" x="40" y="696" width="290" height="64" fill="#fff" stroke="#64748b"/>
+  <text x="185" y="720" text-anchor="middle" class="t">Git repo</text>
+  <text x="185" y="738" text-anchor="middle" class="s">template.yaml + campuses/*.json + code</text>
+  <rect class="box" x="370" y="696" width="300" height="64" fill="#fff" stroke="#64748b"/>
+  <text x="520" y="720" text-anchor="middle" class="t">release.py / new-campus.py</text>
+  <text x="520" y="738" text-anchor="middle" class="s">unit tests, lint, change sets, smoke tests, rollback</text>
+  <rect class="box" x="710" y="696" width="250" height="64" fill="#fff" stroke="#64748b"/>
+  <text x="835" y="720" text-anchor="middle" class="t">AWS CloudFormation (SAM)</text>
+  <text x="835" y="738" text-anchor="middle" class="s">one stack per campus, drift check</text>
+  <rect class="box" x="1000" y="696" width="246" height="64" fill="#fff" stroke="#64748b"/>
+  <text x="1123" y="720" text-anchor="middle" class="t">cels-sit, cels-east, ...</text>
+  <text x="1123" y="738" text-anchor="middle" class="s">identical, isolated campuses</text>
+  <path class="ln" d="M330 728 H366"/>
+  <path class="ln" d="M670 728 H706"/>
+  <path class="ln" d="M960 728 H996"/>
+
+  <!-- Arrows: browser -->
+  <path class="ln" d="M154 320 C175 300 180 200 204 170"/>
+  <text x="140" y="222" class="lb">1 load site</text>
+  <path class="ln" d="M154 340 H204"/>
+  <text x="158" y="334" class="lb">2 sign in</text>
+  <path class="ln" d="M154 366 C250 470 440 470 458 330 S 468 170 490 152"/>
+  <text x="232" y="478" class="lb">3 API calls + JWT</text>
+  <path class="ln" d="M154 384 C220 560 760 520 816 372"/>
+  <text x="520" y="484" class="lb">4 photo upload / view (presigned URL)</text>
+  <!-- api -> lambda -> data -->
+  <path class="ln" d="M621 186 V202"/>
+  <path class="ln" d="M750 230 H816"/>
+  <text x="758" y="224" class="lb">transactions</text>
+  <path class="ln" d="M750 330 H816"/>
+  <!-- cognito -> triggers -->
+  <path class="ev" d="M315 368 V382"/>
+  <!-- events -->
+  <path class="ev" d="M612 568 H630"/>
+  <path class="ln" d="M716 520 C730 470 790 330 816 280"/>
+  <path class="ev" d="M927 294 C920 360 870 420 850 518"/>
+  <text x="862" y="488" class="lbe">streams</text>
+  <path class="ev" d="M1000 386 C1010 440 990 480 980 518"/>
+  <text x="996" y="470" class="lbe">ObjectCreated</text>
+  <path class="ln" d="M978 520 C960 480 940 470 930 446"/>
+  <!-- to SNS -->
+  <path class="ev" d="M760 550 C900 470 1020 180 1100 160"/>
+  <path class="ev" d="M760 600 C950 560 1030 260 1100 250"/>
+  <path class="ev" d="M904 560 C1000 520 1040 200 1100 180"/>
+  <path class="ev" d="M750 260 C880 60 1040 120 1100 140"/>
+  <text x="900" y="72" class="lbe">approve / reject notices</text>
+  <path class="ev" d="M1102 190 C1086 230 1086 300 1100 318"/>
+  <path class="ev" d="M1174 280 V294"/>
+  <path class="ev" d="M1246 160 C1266 300 1266 500 1246 570"/>
+  <path class="ev" d="M904 600 C1000 640 1060 420 1100 410"/>
+  <text x="1010" y="650" class="lbe">after retries</text>
+  <!-- cloudwatch -> ops -->
+  <path class="ev" d="M424 620 C700 660 1000 520 1100 494"/>
+  <text x="640" y="652" class="lbe">alarm</text>
+</svg>

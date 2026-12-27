@@ -1,0 +1,16 @@
+### 2026-12-21T13:43:35Z  Failure drill: loans function made unavailable (reserved concurrency = 0)
+$ aws lambda put-function-concurrency --function-name cels-sit-loans --reserved-concurrent-executions 0
+  student GET /loans/mine -> first attempt 503, after client retries 503: {'message': 'Service Unavailable'}
+  student GET /loans/mine -> first attempt 503, after client retries 503: {'message': 'Service Unavailable'}
+  student GET /loans/mine -> first attempt 503, after client retries 503: {'message': 'Service Unavailable'}
+  student GET /loans/mine -> first attempt 503, after client retries 503: {'message': 'Service Unavailable'}
+  student GET /loans/mine -> first attempt 503, after client retries 503: {'message': 'Service Unavailable'}
+  student GET /loans/mine -> first attempt 503, after client retries 503: {'message': 'Service Unavailable'}
+  catalogue (different function) still works during the outage -> 200, 4 items
+  waiting for the alarm (1-minute period)...
+  alarm cels-sit-loans-function-errors: ALARM - Threshold Crossed: 1 datapoint [7.0 (21/12/26 13:43:00)] was greater than or equal to the threshold (1.0).
+$ aws lambda delete-function-concurrency --function-name cels-sit-loans  (restore)
+  after restore: student GET /loans/mine -> 200, 0 loans
+  alarm history (newest first):
+    2026-12-21T21:44:14Z  Alarm updated from OK to ALARM
+    2026-12-21T17:51:43Z  Alarm updated from INSUFFICIENT_DATA to OK

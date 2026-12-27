@@ -1,0 +1,65 @@
+### 2026-12-21T13:42:13Z  $ python scripts/new-campus.py --campus east
+
+==== 1/5 Validate template (cfn-lint) ====
+template OK
+
+==== 2/5 Deploy infrastructure and website ====
+[21:42:22] Campus east -> stack cels-east in 862378119939/us-east-1, version 1.0.0+c34a82c
+[21:42:23] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/east --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml
+Uploading to cels/east/e0eef104dbf572c73a84135c3b14bade  67964 / 67964.0  (100.00%)
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml.
+Execute the following command to deploy the packaged template
+aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml --stack-name <YOUR STACK NAME>
+[21:42:29] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml --stack-name cels-east --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=east --parameter-overrides CampusId=east CampusName=East Campus (pilot) LoanDays=14 RequestExpiryHours=48 ReminderHours=24 AllowedEmailDomains=mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com AlertEmail= LabRoleArn=arn:aws:iam::862378119939:role/LabRole
+
+Waiting for changeset to be created..
+Waiting for stack create/update to complete
+Successfully created/updated stack - cels-east
+[21:45:22] config.json: {"campusId": "east", "campusName": "East Campus (pilot)", "version": "1.0.0+c34a82c", "apiUrl": "https://ruifk2b61a.execute-api.us-east-1.amazonaws.com", "cognitoDomain": "https://cels-east-862378119939.auth.us-east-1.amazoncognito.com", "cognitoClientId": "7bv6ngi3jn4l9jlrb4pc2dq3lp", "siteUrl": "https://main.d3lren1s9ptq9e.amplifyapp.com"}
+[21:45:23] Uploading site bundle (35 KB) for Amplify job 1 (attempt 1)
+[21:45:29] Amplify deployment SUCCEED
+[21:45:29] Stack outputs:
+    AmplifyAppId                 d3lren1s9ptq9e
+    ApiUrl                       https://ruifk2b61a.execute-api.us-east-1.amazonaws.com
+    AuditTableName               cels-east-audit
+    CognitoDomain                https://cels-east-862378119939.auth.us-east-1.amazoncognito.com
+    DashboardUrl                 https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#dashboards:name=cels-east
+    EquipmentTableName           cels-east-equipment
+    EventsDlqUrl                 https://sqs.us-east-1.amazonaws.com/862378119939/cels-east-events-dlq
+    LoansTableName               cels-east-loans
+    NotificationArchiveUrl       https://sqs.us-east-1.amazonaws.com/862378119939/cels-east-notification-archive
+    OpsTopicArn                  arn:aws:sns:us-east-1:862378119939:cels-east-ops-alarms
+    PhotosBucketName             cels-east-photos-862378119939
+    ScriptsClientId              6uaj84rlu9l6isi4befqcf93d4
+    SiteUrl                      https://main.d3lren1s9ptq9e.amplifyapp.com
+    StaffTopicArn                arn:aws:sns:us-east-1:862378119939:cels-east-staff-alerts
+    SweeperFunctionName          cels-east-sweeper
+    UserPoolClientId             7bv6ngi3jn4l9jlrb4pc2dq3lp
+    UserPoolId                   us-east-1_SG1CpPLia
+    UserTopicArn                 arn:aws:sns:us-east-1:862378119939:cels-east-user-notifications
+
+==== 3/5 Seed sample catalogue ====
+Seeded 17 new items (0 already present) into cels-east-equipment
+
+==== 4/5 Create demo staff and student accounts ====
+Demo accounts ready; passwords saved to C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\demo-accounts-east.json
+    staff     staff.demo@east.cels.example.com
+    students  student.demo@east.cels.example.com
+    students  student2.demo@east.cels.example.com
+
+==== 5/5 Smoke tests ====
+Smoke tests for campus east: https://main.d3lren1s9ptq9e.amplifyapp.com
+  PASS  website home page loads  -> 200
+  PASS  config.json points at this campus's API  -> campus=east version=1.0.0+c34a82c
+  PASS  HTTP redirects to HTTPS  -> 301
+  PASS  security headers present  -> all present
+  PASS  live catalogue API returns items  -> 200, 17 items
+  PASS  staff endpoint refuses anonymous calls  -> 401
+  PASS  hosted sign-in page accepts the callback URL  -> 302
+  7/7 smoke checks passed
+
+Campus east READY in 219 s
+
+real	3m40.011s
+user	0m0.015s
+sys	0m0.000s
