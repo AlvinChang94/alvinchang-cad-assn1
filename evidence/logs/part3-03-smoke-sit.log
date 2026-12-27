@@ -1,0 +1,9 @@
+Smoke tests for campus sit: https://main.d28im492gfq67y.amplifyapp.com
+  PASS  website home page loads  -> 200
+  PASS  config.json points at this campus's API  -> campus=sit version=1.0.0+9ae9d8b
+  PASS  HTTP redirects to HTTPS  -> 301
+  PASS  security headers present  -> all present
+  PASS  live catalogue API returns items  -> 200, 17 items
+  PASS  staff endpoint refuses anonymous calls  -> 401
+  PASS  hosted sign-in page accepts the callback URL  -> 302
+  7/7 smoke checks passed
