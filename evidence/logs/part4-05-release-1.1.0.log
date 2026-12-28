@@ -1,0 +1,39 @@
+Releasing 1.1.0+2a44a1d (2a44a1d) to ['east', 'sit']
+==== Stage 1: tests ====
+$ C:\Users\user\AppData\Local\Programs\Python\Python312\python.exe -m pytest tests/unit -q
+..........                                                               [100%]
+10 passed in 2.80s
+$ cfn-lint infra/template.yaml
+==== Stage 2: change-set preview ====
+$ C:\Users\user\AppData\Local\Programs\Python\Python312\python.exe scripts/deploy.py --campus east --preview
+[21:48:42] Campus east -> stack cels-east in 862378119939/us-east-1, version 1.1.0+2a44a1d
+[21:48:43] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/east --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml.
+[21:48:48] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-east.yaml --stack-name cels-east --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=east --parameter-overrides CampusId=east CampusName=East Campus (pilot) LoanDays=14 RequestExpiryHours=48 ReminderHours=24 AllowedEmailDomains=mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com AlertEmail= LabRoleArn=arn:aws:iam::862378119939:role/LabRole --no-execute-changeset
+Waiting for changeset to be created..
+Changeset created successfully. Run the following command to review changes:
+aws cloudformation describe-change-set --change-set-name arn:aws:cloudformation:us-east-1:862378119939:changeSet/awscli-cloudformation-package-deploy-1797860929/0dd4f8de-d83b-45c1-8073-7179a390ed53
+  east: 23 resource change(s): Modify AuditApiFunction, Modify AuditFunction, Modify EquipmentFunction, Modify HttpApiApiGatewayDefaultStage, Modify HttpApi, Modify LoansFunction, Modify NewItemFunction, Modify PhotoCheckFunction, Modify PhotosBucketPolicy, Modify PhotosBucket, Modify PostConfirmationFunctionCognitoPermission, Modify PostConfirmationFunction, Modify PreSignUpFunctionCognitoPermission, Modify PreSignUpFunction, Modify PreferencesFunction
+$ C:\Users\user\AppData\Local\Programs\Python\Python312\python.exe scripts/deploy.py --campus sit --preview
+[21:49:20] Campus sit -> stack cels-sit in 862378119939/us-east-1, version 1.1.0+2a44a1d
+[21:49:21] $ aws cloudformation package --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\infra\template.yaml --s3-bucket cels-artifacts-862378119939-us-east-1 --s3-prefix cels/sit --output-template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml
+Successfully packaged artifacts and wrote output template to file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml.
+[21:49:25] $ aws cloudformation deploy --template-file C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\.build\packaged-sit.yaml --stack-name cels-sit --capabilities CAPABILITY_AUTO_EXPAND --no-fail-on-empty-changeset --tags app=cels campus=sit --parameter-overrides CampusId=sit CampusName=School of Information Technology LoanDays=7 RequestExpiryHours=48 ReminderHours=48 AllowedEmailDomains=mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com AlertEmail= LabRoleArn=arn:aws:iam::862378119939:role/LabRole --no-execute-changeset
+Waiting for changeset to be created..
+Changeset created successfully. Run the following command to review changes:
+aws cloudformation describe-change-set --change-set-name arn:aws:cloudformation:us-east-1:862378119939:changeSet/awscli-cloudformation-package-deploy-1797860966/bec17bfc-1cd8-4338-bfa2-910cfe9b8835
+Traceback (most recent call last):
+  File "C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\scripts\release.py", line 119, in <module>
+    main()
+  File "C:\Users\user\Documents\NYP Mods Y3S2\Cloud Application Development\assn1\alvinchang-cad-assn1\scripts\release.py", line 90, in main
+    cs = session.client("cloudformation").list_change_sets(StackName=f"cels-{c}")["Summaries"]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\site-packages\botocore\client.py", line 659, in _api_call
+    return self._make_api_call(operation_name, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\site-packages\botocore\context.py", line 123, in wrapper
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user\AppData\Local\Programs\Python\Python312\Lib\site-packages\botocore\client.py", line 1147, in _make_api_call
+    raise error_class(parsed_response, operation_name)
+botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the ListChangeSets operation: User: arn:aws:sts::862378119939:assumed-role/voclabs/user5573073=243064W@mymail.nyp.edu.sg is not authorized to perform: cloudformation:ListChangeSets on resource: arn:aws:cloudformation:us-east-1:862378119939:stack/cels-sit/01f1d4d0-fd21-11f1-87c8-0affc74a5593 with an explicit deny in an identity-based policy: arn:aws:iam::862378119939:policy/voc-cancel-cred
