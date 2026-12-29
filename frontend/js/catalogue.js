@@ -9,10 +9,22 @@ const msg = document.getElementById("catalogue-msg");
 const form = document.getElementById("search-form");
 const qInput = document.getElementById("q");
 const dialog = document.getElementById("item-dialog");
+const availableOnly = document.getElementById("available-only");
 
-const params = new URLSearchParams(location.search);
-const state = { category: params.get("category") || "", q: params.get("q") || "" };
-qInput.value = state.q;
+// The filters live in the URL (?category=Cameras&q=tripod&available=1), so a filtered
+// view can be shared as a link and the Back button steps through earlier filters.
+const state = {};
+function readUrl() {
+  const params = new URLSearchParams(location.search);
+  state.category = params.get("category") || "";
+  state.q = params.get("q") || "";
+  state.available = params.get("available") === "1";
+  qInput.value = state.q;
+  availableOnly.checked = state.available;
+}
+readUrl();
+
+let fetched = { key: null, items: [] }; // last API result, before the "Available now" filter
 let lastItems = [];
 
 // Optional hook so later parts (loan requests) can add a button to the dialog.
@@ -24,19 +36,34 @@ function renderChips() {
       aria-pressed="${state.category === cat}">${cat ? escapeHtml(cat) : "All"}</button></li>`).join("");
 }
 
+// Availability badge: colour, icon AND words, so it never relies on colour alone.
+const LOW_STOCK = 2; // 1-2 units left counts as low stock
+const ICONS = {
+  ok: '<path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  low: '<path d="M8 3.2v6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="12.6" r="1.3" fill="currentColor"/>',
+  out: '<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+};
 function stockLabel(item) {
-  return item.availableUnits > 0
-    ? `<span class="stock ok">${item.availableUnits} of ${item.totalUnits} available</span>`
-    : `<span class="stock none">None available</span>`;
+  const left = item.availableUnits;
+  const [kind, text] = left < 1 ? ["out", "Currently out"]
+    : left <= LOW_STOCK ? ["low", `Only ${left} left`]
+    : ["ok", "Available"];
+  return `<span class="badge badge-${kind}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind]}</svg>${text}</span>` +
+    `<span class="stock-count">${left} of ${item.totalUnits}<span class="visually-hidden"> units on the shelf</span></span>`;
 }
 
-function render(items) {
+function render() {
+  const items = state.available ? fetched.items.filter((i) => i.availableUnits > 0) : fetched.items;
   lastItems = items;
+  const n = `${items.length} item${items.length === 1 ? "" : "s"}`;
+  const avail = state.available ? " available now" : "";
   const where = state.category ? ` in ${state.category}` : "";
   const what = state.q ? ` matching "${state.q}"` : "";
-  count.textContent = `${items.length} item${items.length === 1 ? "" : "s"}${where}${what}`;
+  count.textContent = `${n}${avail}${where}${what}`;
   if (!items.length) {
-    grid.innerHTML = `<div class="empty"><p>No equipment found. Try another category or search term.</p></div>`;
+    grid.innerHTML = state.available && fetched.items.length
+      ? `<div class="empty"><p>Everything here is out on loan right now. Untick <strong>Available now</strong> to see all items, or check back later.</p></div>`
+      : `<div class="empty"><p>No equipment found. Try another category or search term.</p></div>`;
     return;
   }
   grid.innerHTML = items.map((item) => `
@@ -48,7 +75,7 @@ function render(items) {
         <p>${escapeHtml(item.description)}</p>
         <div class="meta">
           <span class="tag">${escapeHtml(item.category)}</span>
-          ${stockLabel(item)}
+          <span class="availability">${stockLabel(item)}</span>
         </div>
         <button class="btn btn-outline btn-sm" type="button" data-details="${escapeHtml(item.equipmentId)}"
           aria-label="View details for ${escapeHtml(item.name)}">View details</button>
@@ -56,24 +83,38 @@ function render(items) {
     </article>`).join("");
 }
 
-async function load(fresh = false) {
-  msg.className = "notice";
-  msg.textContent = "";
-  count.textContent = "Loading...";
+function writeUrl(push) {
   const url = new URL(location.href);
-  url.searchParams.delete("category");
-  url.searchParams.delete("q");
+  ["category", "q", "available"].forEach((k) => url.searchParams.delete(k));
   if (state.category) url.searchParams.set("category", state.category);
   if (state.q) url.searchParams.set("q", state.q);
-  history.replaceState(null, "", url);
-  try {
-    render(await listEquipment({ ...state, fresh }));
-  } catch (err) {
-    count.textContent = "";
-    grid.innerHTML = "";
-    msg.className = "notice error";
-    msg.textContent = `Sorry, the catalogue could not be loaded (${err.message}). Please try again shortly.`;
+  if (state.available) url.searchParams.set("available", "1");
+  if (url.href === location.href) return;
+  if (push) history.pushState(null, "", url);
+  else history.replaceState(null, "", url);
+}
+
+// push: true for a user's own filter change (adds a Back-button step).
+// Ticking "Available now" re-filters the items already loaded; no new request is needed.
+async function load({ fresh = false, push = false } = {}) {
+  writeUrl(push);
+  msg.className = "notice";
+  msg.textContent = "";
+  const key = `${state.category}|${state.q}`;
+  if (fresh || key !== fetched.key) {
+    count.textContent = "Loading...";
+    try {
+      fetched = { key, items: await listEquipment({ category: state.category, q: state.q, fresh }) };
+    } catch (err) {
+      fetched = { key: null, items: [] };
+      count.textContent = "";
+      grid.innerHTML = "";
+      msg.className = "notice error";
+      msg.textContent = `Sorry, the catalogue could not be loaded (${err.message}). Please try again shortly.`;
+      return;
+    }
   }
+  render();
 }
 
 chips.addEventListener("click", (e) => {
@@ -81,12 +122,24 @@ chips.addEventListener("click", (e) => {
   if (!btn) return;
   state.category = btn.dataset.category;
   renderChips();
-  load();
+  load({ push: true });
 });
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   state.q = qInput.value.trim();
+  load({ push: true });
+});
+
+availableOnly.addEventListener("change", () => {
+  state.available = availableOnly.checked;
+  load({ push: true });
+});
+
+// Back / Forward: restore the filters from the URL.
+window.addEventListener("popstate", () => {
+  readUrl();
+  renderChips();
   load();
 });
 
@@ -103,7 +156,7 @@ grid.addEventListener("click", (e) => {
   document.getElementById("dlg-desc").textContent = item.description;
   const slot = document.getElementById("dlg-request");
   slot.innerHTML = "";
-  if (hooks.renderRequest) hooks.renderRequest(slot, item, () => load(true));
+  if (hooks.renderRequest) hooks.renderRequest(slot, item, () => load({ fresh: true }));
   dialog.showModal();
 });
 

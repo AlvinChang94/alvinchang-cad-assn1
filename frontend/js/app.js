@@ -22,7 +22,4 @@ getConfig().then((cfg) => {
   if (cfg.campusName) {
     document.querySelectorAll("[data-campus-name]").forEach((el) => { el.textContent = cfg.campusName; });
   }
-  if (cfg.version) {
-    document.querySelectorAll("[data-version]").forEach((el) => { el.textContent = `Version ${cfg.version}`; });
-  }
 });
