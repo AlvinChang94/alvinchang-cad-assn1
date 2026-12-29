@@ -5,5 +5,5 @@
   "RequestExpiryHours": "48",
   "ReminderHours": "24",
   "AllowedEmailDomains": "mymail.nyp.edu.sg,nyp.edu.sg,cels.example.com",
-  "AlertEmail": ""
+  "AlertEmail": "alvinchang2007@gmail.com"
 }

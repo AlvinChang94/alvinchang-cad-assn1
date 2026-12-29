@@ -72,12 +72,27 @@ def ensure_artifact_bucket(s3, account: str) -> str:
     return name
 
 
+def clear_failed_create(cfn, campus: str) -> None:
+    """A stack whose FIRST creation failed is left in ROLLBACK_COMPLETE: it holds no resources and
+    CloudFormation refuses to update it, so the only way forward is to delete it and create it again."""
+    name = f"cels-{campus}"
+    try:
+        status = cfn.describe_stacks(StackName=name)["Stacks"][0]["StackStatus"]
+    except cfn.exceptions.ClientError:
+        return  # no stack yet
+    if status == "ROLLBACK_COMPLETE":
+        log(f"{name} is in ROLLBACK_COMPLETE (its first creation failed); deleting the empty stack")
+        cfn.delete_stack(StackName=name)
+        cfn.get_waiter("stack_delete_complete").wait(StackName=name)
+
+
 def deploy_infra(campus: str, params: dict, bucket: str, preview: bool) -> None:
     BUILD.mkdir(exist_ok=True)
     packaged = BUILD / f"packaged-{campus}.yaml"
-    run(["aws", "cloudformation", "package", "--template-file", str(TEMPLATE),
+    # --region on every CLI call: the CLI otherwise uses ~/.aws/config, which may name another region.
+    run(["aws", "cloudformation", "package", "--region", REGION, "--template-file", str(TEMPLATE),
          "--s3-bucket", bucket, "--s3-prefix", f"cels/{campus}", "--output-template-file", str(packaged)])
-    cmd = ["aws", "cloudformation", "deploy", "--template-file", str(packaged),
+    cmd = ["aws", "cloudformation", "deploy", "--region", REGION, "--template-file", str(packaged),
            "--stack-name", f"cels-{campus}", "--capabilities", "CAPABILITY_AUTO_EXPAND",
            "--no-fail-on-empty-changeset", "--tags", "app=cels", f"campus={campus}",
            "--parameter-overrides", *[f"{k}={v}" for k, v in params.items()]]
@@ -166,6 +181,8 @@ def main() -> None:
 
     if not args.site_only:
         bucket = ensure_artifact_bucket(session.client("s3"), account)
+        if not args.preview:
+            clear_failed_create(session.client("cloudformation"), args.campus)
         deploy_infra(args.campus, params, bucket, args.preview)
         if args.preview:
             return
