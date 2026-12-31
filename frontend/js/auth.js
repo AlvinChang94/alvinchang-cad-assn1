@@ -1,7 +1,7 @@
 // Sign-in with the Cognito hosted UI using the OAuth 2.0 authorisation-code flow
 // with PKCE. No client secret exists in the browser; tokens are kept in
 // sessionStorage, so they disappear when the tab is closed.
-import { getConfig } from "./app.js";
+import { escapeHtml, getConfig } from "./app.js";
 
 const TOKENS = "cels.tokens";
 const PKCE = "cels.pkce";
@@ -105,27 +105,47 @@ export async function signOut() {
   location.assign(`${cfg.cognitoDomain}/logout?${q}`);
 }
 
-// Adds My loans / Staff / Sign in links to the main navigation.
+// Adds My loans / Alerts / Staff to the main navigation, and an account menu
+// (who is signed in, and Sign out) beside it, so the bar stays on one line.
 async function renderNav() {
   const cfg = await getConfig();
-  const ul = document.querySelector(".site-nav ul");
+  const nav = document.querySelector(".site-nav");
+  const ul = nav?.querySelector("ul");
   if (!cfg.cognitoDomain || !ul) return;
   const user = currentUser();
   const here = location.pathname.split("/").pop();
   const link = (href, text) =>
     `<li><a href="${href}"${here === href ? ' aria-current="page"' : ""}>${text}</a></li>`;
-  let html = "";
-  if (user) {
-    html += link("my-loans.html", "My loans") + link("preferences.html", "Alerts");
-    if (user.isStaff) html += link("staff.html", "Staff");
-    html += `<li><span class="user-chip">${user.isStaff ? "Staff" : "Student"}: ${user.email.replace(/[<>&"]/g, "")}</span></li>`;
-    html += `<li><button class="btn btn-outline btn-sm" type="button" id="sign-out">Sign out</button></li>`;
-  } else {
-    html += `<li><button class="btn btn-primary btn-sm" type="button" id="sign-in">Sign in</button></li>`;
+
+  if (!user) {
+    nav.insertAdjacentHTML("afterend", '<button class="btn btn-primary btn-sm account-slot" type="button" id="sign-in">Sign in</button>');
+    document.getElementById("sign-in").addEventListener("click", () => signIn());
+    return;
   }
-  ul.insertAdjacentHTML("beforeend", html);
-  document.getElementById("sign-in")?.addEventListener("click", () => signIn());
-  document.getElementById("sign-out")?.addEventListener("click", () => signOut());
+  ul.insertAdjacentHTML("beforeend", link("my-loans.html", "My loans") + link("preferences.html", "Alerts") +
+    (user.isStaff ? link("staff.html", "Staff") : ""));
+
+  const role = user.isStaff ? "Staff" : "Student";
+  const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();
+  nav.insertAdjacentHTML("afterend", `
+    <details class="account account-slot">
+      <summary aria-label="Account menu: ${escapeHtml(role)}, ${escapeHtml(user.email)}">
+        <span class="avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+        <span class="account-role">${role}</span>
+        <svg class="chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="account-menu">
+        <p class="account-who"><span>Signed in as</span>${escapeHtml(user.email).replace("@", "@<wbr>")}</p>
+        <button class="btn btn-outline btn-sm" type="button" id="sign-out">Sign out</button>
+      </div>
+    </details>`);
+  const menu = document.querySelector("details.account");
+  document.getElementById("sign-out").addEventListener("click", () => signOut());
+  // Close the menu on a click elsewhere, or with Escape (focus returns to the button).
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+  });
 }
 
 renderNav();

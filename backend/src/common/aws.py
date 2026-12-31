@@ -27,3 +27,13 @@ def now_iso() -> str:
 def iso_in(days: float = 0, hours: float = 0) -> str:
     t = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days, hours=hours)
     return t.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+# Dates are stored in UTC; people read them in Singapore time (UTC+8, no daylight saving).
+SGT = dt.timezone(dt.timedelta(hours=8), "SGT")
+
+
+def local_time(iso: str) -> str:
+    """'2026-12-30T07:00:00Z' -> '30 Dec 2026, 3:00 pm Singapore time' (for emails)."""
+    t = dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(SGT)
+    return f"{t.day} {t:%b %Y}, {t.hour % 12 or 12}:{t:%M} {'am' if t.hour < 12 else 'pm'} Singapore time"

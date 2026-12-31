@@ -48,7 +48,7 @@ function stockLabel(item) {
   const [kind, text] = left < 1 ? ["out", "Currently out"]
     : left <= LOW_STOCK ? ["low", `Only ${left} left`]
     : ["ok", "Available"];
-  return `<span class="badge badge-${kind}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind]}</svg>${text}</span>` +
+  return `<span class="avail avail-${kind}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind]}</svg>${text}</span>` +
     `<span class="stock-count">${left} of ${item.totalUnits}<span class="visually-hidden"> units on the shelf</span></span>`;
 }
 

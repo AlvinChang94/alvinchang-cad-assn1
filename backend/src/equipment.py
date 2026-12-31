@@ -22,7 +22,7 @@ uploads = dynamodb.Table(os.environ.get("UPLOADS_TABLE", "missing"))
 CATEGORY_INDEX = "category-name-index"
 PUBLIC_FIELDS = ("equipmentId", "name", "category", "description", "totalUnits", "availableUnits",
                  "imageUrl", "createdAt", "suggestedLabels")
-IMAGE_KEY_RE = re.compile(r"^uploads/[0-9a-f-]{36}\.(jpg|png|webp)$")
+IMAGE_KEY_RE = re.compile(r"^uploads/[0-9a-f-]{36}\.(jpg|png)$")
 
 
 def public_view(item: dict) -> dict:

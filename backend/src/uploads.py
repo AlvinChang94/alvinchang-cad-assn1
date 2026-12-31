@@ -13,17 +13,18 @@ from common.auth import require_staff
 from common.aws import PHOTOS_BUCKET, dynamodb, s3
 from common.http import ApiError, body_json, handle, respond
 
-ALLOWED = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+# JPEG and PNG only: the formats Rekognition can check (moderation and labels).
+ALLOWED = {"image/jpeg": "jpg", "image/png": "png"}
 MIN_BYTES, MAX_BYTES = 1024, 5 * 1024 * 1024
 uploads = dynamodb.Table(os.environ.get("UPLOADS_TABLE", "missing"))
-ID_RE = re.compile(r"^[0-9a-f-]{36}\.(jpg|png|webp)$")
+ID_RE = re.compile(r"^[0-9a-f-]{36}\.(jpg|png)$")
 
 
 def create_upload(event):
     require_staff(event)
     content_type = body_json(event).get("contentType")
     if content_type not in ALLOWED:
-        raise ApiError(400, "BAD_TYPE", "Photos must be JPEG, PNG or WebP.")
+        raise ApiError(400, "BAD_TYPE", "Photos must be JPEG or PNG.")
     key = f"uploads/{uuid.uuid4()}.{ALLOWED[content_type]}"
     post = s3.generate_presigned_post(
         Bucket=PHOTOS_BUCKET,

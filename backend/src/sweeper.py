@@ -15,7 +15,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from common import loanops, notify
-from common.aws import iso_in, now_iso
+from common.aws import iso_in, local_time, now_iso
 from common.http import ApiError
 
 logger = logging.getLogger()
@@ -72,7 +72,7 @@ def send_reminders(now: str) -> int:
             raise
         notify.to_user(loan["borrowerId"], "due_reminder", f"Reminder: {loan['equipmentName']} is due soon",
                        f"Hi {loan.get('borrowerName', '')},\n\nThis is a reminder that {loan['equipmentName']} "
-                       f"is due back on {loan['dueDate'][:16].replace('T', ' ')} UTC. Please return it to the "
+                       f"is due back on {local_time(loan['dueDate'])}. Please return it to the "
                        f"IT Equipment Counter on time.")
         count += 1
     return count
@@ -89,9 +89,9 @@ def mark_overdue(now: str) -> int:
         notify.to_staff("overdue", f"OVERDUE: {loan['equipmentName']} ({loan['borrowerEmail']})",
                         f"Loan {loan['loanId']} is overdue.\n\nItem: {loan['equipmentName']}\n"
                         f"Borrower: {loan.get('borrowerName', '')} <{loan['borrowerEmail']}>\n"
-                        f"Was due: {loan['dueDate']}")
+                        f"Was due: {local_time(loan['dueDate'])}")
         notify.to_user(loan["borrowerId"], "overdue", f"Overdue: please return {loan['equipmentName']}",
-                       f"{loan['equipmentName']} was due on {loan['dueDate'][:16].replace('T', ' ')} UTC "
+                       f"{loan['equipmentName']} was due on {local_time(loan['dueDate'])} "
                        f"and is now overdue. Please return it to the IT Equipment Counter as soon as possible.")
         count += 1
     return count

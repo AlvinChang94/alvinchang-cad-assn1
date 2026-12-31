@@ -68,8 +68,19 @@ resource and the deploy script were generated with Claude Code (Claude, in VS Co
 assignment brief and my own planning document. I reviewed and tested the output
 (curl checks in `evidence/logs/part1-02-hosting-checks.log`).
 
-**One design decision I made myself: [YOU]** (see the suggestions given to you separately;
-do not use one you cannot defend in the walkthrough).
+**One design decision I made myself: availability badges and an "Available now" filter.**
+*(Draft built from my own notes; reword before submitting.)*
+I identified the main user need as "what can I borrow today?". Each card only ended with a
+plain line such as "3 of 3 available", so a student had to read all 17 cards to find
+something on the shelf. I designed a badge with three states (Available, Only N left when 1–2
+units remain, Currently out), each with a colour, an icon and words, so it does not rely on
+colour alone, with the "3 of 3" count kept in smaller text. An "Available now" checkbox hides
+items with no units. The filters are kept in the URL (`?category=Cameras&available=1`), so a
+filtered view can be shared as a link and the Back button works, and the result count is
+announced to screen readers. I rejected sorting by availability because it would break up the
+category grouping, and still leave students reading numbers instead of scanning a badge.
+AI wrote the code to my specification; I checked colour contrast (all badges above 4.5:1) and
+tested the filter, the URL and the Back button.
 
 ---
 
@@ -305,7 +316,7 @@ smoke tests plus the 30-check API suite. Stage four rolls out to the remaining c
 at a time, smoke-testing each and stopping at the first failure. If a campus fails its
 tests, the script automatically redeploys the last good commit for that campus (recorded
 in SSM Parameter Store); a failed CloudFormation update is already rolled back by
-CloudFormation. The released version is shown in each site's footer.
+CloudFormation. Each site's config.json records the released version, which the smoke tests check.
 
 Future enhancements: QR-code labels for scan-to-borrow and scan-to-return; date-based
 reservations and waiting lists; single sign-on with each campus's identity provider through
@@ -346,6 +357,7 @@ commit history).
 | 2026-12-21 | 3 | Claude Code | Roles, notifications, sweep, audit, Rekognition, alarms/dashboard | Template resources and Lambda code | Fixed after the first live test run: sweeper crash (empty key value), wrong photo category (generic parent labels), fixture attribution. **[YOU]** | 10/19 then 19/19 checks (`part3-04`, `part3-06`), load test, failure drill |
 | 2026-12-21 | 4 | Claude Code | One-command campus, release pipeline with rollback, drift check | Scripts, second campus parameters | Fixed: stale Amplify job blocking deploys; false drift (header format, log ARN). **[YOU]** | Second campus 7/7 smoke + 30/30 API, isolation test, drift result |
 | 2026-12-21 | All | Claude Code | Draft of this solution document and diagram | Structure and factual sections | **[YOU: rewrite explanations in your own words]** | Checked each figure against `evidence/logs` |
+| 2026-12-29 | 1, 3, 4 | Claude Code | Rebuild in a new Learner Lab account; fix the failed deploy; build my availability badge and filter design; Singapore time in emails | Region and Amplify headers fixes, automatic clean-up of a failed first stack, badge/filter code, help page fixes | AI's 1.1.0 headers change had dropped the required `customHeaders` key (broke every new campus); deploy script relied on the CLI's default region. **[YOU]** | Stack events, cfn-lint, unit tests, headless-browser test of filters and Back button, contrast check, **[YOU: your own browser check]** |
 
 ## Appendix B: AI declaration [YOU]
 

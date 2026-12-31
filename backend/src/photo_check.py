@@ -14,6 +14,7 @@ import time
 import urllib.parse
 
 import boto3
+from botocore.exceptions import ClientError
 
 from common.aws import dynamodb, s3
 
@@ -22,7 +23,11 @@ logger.setLevel(logging.INFO)
 rekognition = boto3.client("rekognition")
 uploads = dynamodb.Table(os.environ.get("UPLOADS_TABLE", "missing"))
 
-SIGNATURES = {"jpg": [b"\xff\xd8\xff"], "png": [b"\x89PNG\r\n\x1a\n"], "webp": [b"RIFF"]}
+SIGNATURES = {"jpg": [b"\xff\xd8\xff"], "png": [b"\x89PNG\r\n\x1a\n"]}
+# Rekognition cannot read the image (e.g. a format it does not support, or a damaged file).
+# The photo is then rejected rather than kept unchecked. Other errors (e.g. throttling) are
+# raised, so Lambda retries the event and, after the retries, sends it to the dead-letter queue.
+UNREADABLE = {"InvalidImageFormatException", "ImageTooLargeException", "InvalidParameterException"}
 CATEGORY_LABELS = {
     "Cameras": {"Camera", "Digital Camera", "Video Camera", "Camera Lens", "Lens", "Tripod", "Webcam", "Photography"},
     "Laptops": {"Laptop", "Computer", "Pc", "Notebook", "Computer Hardware", "Computer Keyboard", "Monitor"},
@@ -36,8 +41,6 @@ CATEGORY_LABELS = {
 def real_type_ok(bucket: str, key: str) -> bool:
     ext = key.rsplit(".", 1)[-1]
     head = s3.get_object(Bucket=bucket, Key=key, Range="bytes=0-15")["Body"].read()
-    if ext == "webp":
-        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
     return any(head.startswith(sig) for sig in SIGNATURES.get(ext, []))
 
 
@@ -62,16 +65,27 @@ def lambda_handler(event, context):
         result = {"imageKey": key, "analysedAt": int(time.time()), "expireAt": int(time.time()) + 7 * 86400}
         if not real_type_ok(bucket, key):
             s3.delete_object(Bucket=bucket, Key=key)
-            result.update(status="REJECTED", reason="The file is not a real JPEG, PNG or WebP image.")
+            result.update(status="REJECTED", reason="The file is not a real JPEG or PNG image.")
         else:
             image = {"S3Object": {"Bucket": bucket, "Name": key}}
-            moderation = rekognition.detect_moderation_labels(Image=image, MinConfidence=80)["ModerationLabels"]
+            try:
+                moderation = rekognition.detect_moderation_labels(Image=image, MinConfidence=80)["ModerationLabels"]
+                # Labels only for photos that passed moderation (one Rekognition call saved otherwise).
+                labels = [] if moderation else rekognition.detect_labels(
+                    Image=image, MaxLabels=15, MinConfidence=70)["Labels"]
+            except ClientError as exc:
+                if exc.response["Error"]["Code"] not in UNREADABLE:
+                    raise
+                logger.warning("photo could not be analysed", extra={"key": key, "error": exc.response["Error"]["Code"]})
+                s3.delete_object(Bucket=bucket, Key=key)
+                result.update(status="REJECTED", reason="The photo could not be checked. Please upload a JPEG or PNG.")
+                uploads.put_item(Item=result)
+                continue
             if moderation:
                 s3.delete_object(Bucket=bucket, Key=key)
                 result.update(status="REJECTED", reason="The photo was flagged as unsuitable.",
                               moderation=[m["Name"] for m in moderation])
             else:
-                labels = rekognition.detect_labels(Image=image, MaxLabels=15, MinConfidence=70)["Labels"]
                 category, score = suggest_category(labels)
                 result.update(status="OK", labels=[l["Name"] for l in labels],
                               suggestedCategory=category, score=str(score))

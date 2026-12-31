@@ -15,7 +15,7 @@ import re
 from boto3.dynamodb.conditions import Key
 
 from common.auth import get_user, require_staff
-from common.aws import LOAN_DAYS, iso_in, now_iso
+from common.aws import LOAN_DAYS, iso_in, local_time, now_iso
 from common.http import ApiError, body_json, handle, respond
 from common import loanops, notify
 from common.subscriptions import ensure_subscription, get_prefs
@@ -80,7 +80,7 @@ def approve(event):
                                      "dueDate": iso_in(days=LOAN_DAYS)})
     notify.to_user(loan["borrowerId"], "approved", f"Approved: {loan['equipmentName']}",
                    f"Your request for {loan['equipmentName']} was approved. Collect it from the IT Equipment "
-                   f"Counter. It is due back on {loan['dueDate'][:16].replace('T', ' ')} UTC.")
+                   f"Counter. It is due back on {local_time(loan['dueDate'])}.")
     return respond(200, loan)
 
 
