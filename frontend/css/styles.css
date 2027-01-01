@@ -31,6 +31,7 @@ a:hover { color: var(--brand-dark); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 
 .wrap { width: min(100% - 2rem, var(--max)); margin-inline: auto; }
+[hidden] { display: none !important; } /* the hidden attribute always wins over display rules */
 
 /* Skip link: hidden until focused by keyboard users */
 .skip-link { position: absolute; left: -999px; top: 0; background: var(--ink); color: #fff; padding: .6rem 1rem; z-index: 100; }
@@ -178,6 +179,10 @@ table.data th { background: #eef2fa; font-size: .9rem; }
 .field { display: flex; flex-direction: column; }
 .hint { color: var(--ink-soft); font-size: .88rem; margin-top: .2rem; }
 .preview { max-width: 240px; border-radius: 8px; border: 1px solid var(--line); margin-top: .5rem; }
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.plain:disabled { opacity: .7; }
+.form-actions { margin-top: 1.5rem; display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+.btn-row { display: flex; gap: .75rem; flex-wrap: wrap; }
 
 /* Messages */
 .notice { padding: .8rem 1rem; border-radius: 8px; margin: 1rem 0; border-left: 5px solid; background: #fff; }

@@ -11,6 +11,17 @@ function show(text, kind = "info") {
   msg.textContent = text;
 }
 
+// What the borrower can do next. Only a request can be cancelled online; everything
+// else happens at the counter, so the cell says so instead of staying blank.
+function actionCell(l) {
+  if (l.loanStatus === "REQUESTED") {
+    return `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(l.loanId)}">Cancel request</button>`;
+  }
+  if (l.loanStatus === "ON_LOAN") return `<span class="hint">Return to the counter by the due date</span>`;
+  if (l.loanStatus === "OVERDUE") return `<span class="hint">Please return it to the counter now</span>`;
+  return `<span aria-hidden="true">&mdash;</span><span class="visually-hidden">No action needed</span>`;
+}
+
 async function load() {
   try {
     const { items } = await apiGet("/loans/mine");
@@ -24,8 +35,7 @@ async function load() {
         <td><span class="badge ${escapeHtml(l.loanStatus)}">${STATUS_LABEL[l.loanStatus] || escapeHtml(l.loanStatus)}</span></td>
         <td>${fmtDate(l.requestDate)}</td>
         <td>${l.loanStatus === "REQUESTED" ? "Set when approved" : fmtDate(l.returnedAt || l.dueDate)}${l.returnedAt ? " (returned)" : ""}</td>
-        <td>${l.loanStatus === "REQUESTED"
-          ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(l.loanId)}">Cancel request</button>` : ""}</td>
+        <td>${actionCell(l)}</td>
       </tr>`).join("");
   } catch (err) {
     body.innerHTML = "";

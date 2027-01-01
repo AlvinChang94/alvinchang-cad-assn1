@@ -53,6 +53,7 @@
 
         <h2 style="margin-top:2.5rem">Add equipment</h2>
         <form id="add-form" class="panel" novalidate>
+          <fieldset id="add-fields" class="plain">
           <div class="form-grid">
             <div class="field">
               <label for="f-photo">Photo (JPEG or PNG, up to 5 MB)</label>
@@ -73,8 +74,15 @@
             <label for="f-desc">Description</label>
             <textarea id="f-desc" required minlength="10" maxlength="600"></textarea>
           </div>
+          </fieldset>
           <div class="notice" id="add-msg" role="status" aria-live="polite"></div>
-          <button class="btn btn-primary" type="submit" id="add-submit">Add equipment</button>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" id="add-submit">Add equipment</button>
+            <div class="btn-row" id="add-done" hidden>
+              <a class="btn btn-primary" id="add-view" href="catalogue.html">View in catalogue</a>
+              <button class="btn btn-outline" type="button" id="add-another">Add another item</button>
+            </div>
+          </div>
         </form>
       </div>
     </div></section>

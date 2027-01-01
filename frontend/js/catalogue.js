@@ -25,6 +25,11 @@ function readUrl() {
 readUrl();
 
 let fetched = { key: null, items: [] }; // last API result, before the "Available now" filter
+// A link such as catalogue.html?category=Cameras&item=<id> opens that item's details
+// (used by the staff page after adding equipment).
+let openOnLoad = new URLSearchParams(location.search).get("item");
+let markReady;
+const requestsReady = new Promise((resolve) => { markReady = resolve; }); // loan-request button set up
 let lastItems = [];
 
 // Optional hook so later parts (loan requests) can add a button to the dialog.
@@ -115,6 +120,18 @@ async function load({ fresh = false, push = false } = {}) {
     }
   }
   render();
+  if (openOnLoad) {
+    const item = fetched.items.find((i) => i.equipmentId === openOnLoad);
+    openOnLoad = null;
+    // Drop ?item= now, so a reload or Back does not open the details again.
+    const url = new URL(location.href);
+    url.searchParams.delete("item");
+    history.replaceState(null, "", url);
+    if (item) {
+      await requestsReady;
+      openDetails(item);
+    }
+  }
 }
 
 chips.addEventListener("click", (e) => {
@@ -143,11 +160,7 @@ window.addEventListener("popstate", () => {
   load();
 });
 
-grid.addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-details]");
-  if (!btn) return;
-  const item = lastItems.find((i) => i.equipmentId === btn.dataset.details);
-  if (!item) return;
+function openDetails(item) {
   document.getElementById("dlg-img").src = item.imageUrl;
   document.getElementById("dlg-img").alt = item.name;
   document.getElementById("dlg-title").textContent = item.name;
@@ -158,6 +171,13 @@ grid.addEventListener("click", (e) => {
   slot.innerHTML = "";
   if (hooks.renderRequest) hooks.renderRequest(slot, item, () => load({ fresh: true }));
   dialog.showModal();
+}
+
+grid.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-details]");
+  if (!btn) return;
+  const item = lastItems.find((i) => i.equipmentId === btn.dataset.details);
+  if (item) openDetails(item);
 });
 
 document.getElementById("dlg-close").addEventListener("click", () => dialog.close());
@@ -200,7 +220,7 @@ getConfig().then(async (cfg) => {
       }
     });
   };
-});
+}).finally(() => markReady());
 
 renderChips();
-load();
+load({ fresh: Boolean(openOnLoad) }); // a new item may be newer than the short catalogue cache

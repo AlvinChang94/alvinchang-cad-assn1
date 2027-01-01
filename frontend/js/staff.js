@@ -15,6 +15,8 @@ const form = document.getElementById("add-form");
 const addMsg = document.getElementById("add-msg");
 const photo = document.getElementById("f-photo");
 const preview = document.getElementById("f-preview");
+const fields = document.getElementById("add-fields");
+const done = document.getElementById("add-done");
 let status = "REQUESTED";
 
 function note(el, text, kind = "info") {
@@ -112,7 +114,7 @@ photo.addEventListener("change", async () => {
   preview.src = URL.createObjectURL(file);
   preview.hidden = false;
   try {
-    suggest.textContent = "Uploading and analysing photo...";
+    suggest.textContent = "Checking photo...";
     uploadedKey = await uploadPhoto(file);
     const id = uploadedKey.split("/")[1];
     for (let i = 0; i < 10; i += 1) {
@@ -125,12 +127,11 @@ photo.addEventListener("change", async () => {
         photo.value = "";
         return;
       }
-      const labels = (a.labels || []).slice(0, 6).join(", ");
       if (a.suggestedCategory) {
         document.getElementById("f-category").value = a.suggestedCategory;
-        suggest.textContent = `Suggested category: ${a.suggestedCategory} (detected: ${labels}). Change it if it is wrong.`;
+        suggest.textContent = `Category suggested from the photo: ${a.suggestedCategory}`;
       } else {
-        suggest.textContent = `No category suggestion (detected: ${labels || "nothing recognisable"}). Please choose one.`;
+        suggest.textContent = "No category could be suggested from this photo. Please choose one.";
       }
       return;
     }
@@ -169,16 +170,32 @@ form.addEventListener("submit", async (e) => {
       description: document.getElementById("f-desc").value.trim(),
       imageKey,
     });
-    note(addMsg, `Added "${item.name}" with ${item.totalUnits} unit(s). It is now in the catalogue.`, "ok");
-    form.reset();
-    preview.hidden = true;
-    uploadedKey = null;
-    suggest.textContent = "";
+    // Keep what was entered on screen, locked so it cannot be added twice by accident.
+    note(addMsg, `Added "${item.name}" (${item.totalUnits} unit${item.totalUnits === 1 ? "" : "s"}). It is now in the catalogue.`, "ok");
+    fields.disabled = true;
+    submit.hidden = true;
+    document.getElementById("add-view").href =
+      `catalogue.html?category=${encodeURIComponent(item.category)}&item=${encodeURIComponent(item.equipmentId)}`;
+    done.hidden = false;
+    document.getElementById("add-view").focus();
   } catch (err) {
     note(addMsg, err.message, "error");
   } finally {
     submit.disabled = false;
   }
+});
+
+// "Add another item": clear the form for the next one.
+document.getElementById("add-another").addEventListener("click", () => {
+  form.reset();
+  fields.disabled = false;
+  preview.hidden = true;
+  uploadedKey = null;
+  suggest.textContent = "";
+  addMsg.textContent = "";
+  done.hidden = true;
+  document.getElementById("add-submit").hidden = false;
+  photo.focus();
 });
 
 // ---------------------------------------------------------------- start
