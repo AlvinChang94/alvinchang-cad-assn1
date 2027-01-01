@@ -15,7 +15,7 @@ s3 = boto3.client("s3", config=Config(signature_version="s3v4", s3={"addressing_
 EQUIPMENT_TABLE = os.environ.get("EQUIPMENT_TABLE", "")
 LOANS_TABLE = os.environ.get("LOANS_TABLE", "")
 PHOTOS_BUCKET = os.environ.get("PHOTOS_BUCKET", "")
-LOAN_DAYS = int(os.environ.get("LOAN_DAYS", "7"))
+LOAN_DAYS = int(os.environ.get("LOAN_DAYS", "7"))  # longest loan a student may choose (per campus)
 
 CATEGORIES = ["Cameras", "Laptops", "VR headsets", "Electronics kits", "Event gear"]
 

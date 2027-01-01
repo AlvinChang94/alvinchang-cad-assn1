@@ -1,6 +1,6 @@
 """Loans API.
 
-POST /loans                       student        - request an item (holds one unit); staff refused
+POST /loans                       student        - request an item for chosen dates (holds one unit); staff refused
 GET  /loans/mine                  signed in      - my loans (always filtered by token subject)
 GET  /loans?status=REQUESTED      staff          - staff queue by status
 GET  /loans/{id}                  owner or staff
@@ -9,6 +9,7 @@ POST /loans/{id}/reject           staff          - REQUESTED -> REJECTED, releas
 POST /loans/{id}/cancel           owner          - REQUESTED -> CANCELLED, releases unit
 POST /loans/{id}/return           staff          - ON_LOAN/OVERDUE -> RETURNED, releases unit
 """
+import datetime as dt
 import logging
 import re
 
@@ -35,7 +36,8 @@ def create_loan(event):
         raise ApiError(400, "BAD_INPUT", "equipmentId is required.")
     if not TOKEN_RE.match(token):
         raise ApiError(400, "BAD_INPUT", "requestToken must be 8-64 letters, digits or dashes.")
-    status, loan = loanops.request_loan(user, equipment_id, token)
+    start, due, days = loanops.loan_dates(data.get("startDate", ""), data.get("endDate", ""))
+    status, loan = loanops.request_loan(user, equipment_id, token, start, due, days)
     if status == 201 and not get_prefs(user.user_id).get("subscriptionArn"):
         # First loan: subscribe the borrower's email so due-date reminders reach them.
         try:
@@ -74,14 +76,22 @@ def get_one(event):
 
 def approve(event):
     staff = require_staff(event)
-    loan = loanops.transition(event["pathParameters"]["id"], ("REQUESTED",), "ON_LOAN", staff.email,
-                              release_unit=False,
-                              extra={"approvedAt": now_iso(), "approvedBy": staff.email,
-                                     "dueDate": iso_in(days=LOAN_DAYS)})
+    loan_id = event["pathParameters"]["id"]
+    extra = {"approvedAt": now_iso(), "approvedBy": staff.email}
+    if "startDate" not in loanops.get_loan(loan_id):
+        extra["dueDate"] = iso_in(days=LOAN_DAYS)  # older requests made before borrowers chose dates
+    loan = loanops.transition(loan_id, ("REQUESTED",), "ON_LOAN", staff.email, release_unit=False, extra=extra)
+    collect = f"on or after {collect_day(loan['startDate'])}" if loan.get("startDate") else "now"
     notify.to_user(loan["borrowerId"], "approved", f"Approved: {loan['equipmentName']}",
                    f"Your request for {loan['equipmentName']} was approved. Collect it from the IT Equipment "
-                   f"Counter. It is due back on {local_time(loan['dueDate'])}.")
+                   f"Counter {collect}. It is due back on {local_time(loan['dueDate'])}.")
     return respond(200, loan)
+
+
+def collect_day(date: str) -> str:
+    """'2027-01-05' -> 'Tue 5 Jan 2027'."""
+    d = dt.date.fromisoformat(date)
+    return f"{d:%a} {d.day} {d:%b %Y}"
 
 
 def reject(event):

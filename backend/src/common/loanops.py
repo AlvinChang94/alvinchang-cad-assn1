@@ -10,13 +10,14 @@ Allowed status moves (enforced by the ConditionExpression on the loan):
     ON_LOAN   -> RETURNED | OVERDUE
     OVERDUE   -> RETURNED
 """
+import datetime as dt
 import hashlib
 import random
 import time
 
 from botocore.exceptions import ClientError
 
-from .aws import EQUIPMENT_TABLE, LOANS_TABLE, LOAN_DAYS, dynamodb, iso_in, now_iso
+from .aws import EQUIPMENT_TABLE, LOANS_TABLE, LOAN_DAYS, SGT, dynamodb, now_iso
 from .http import ApiError
 
 client = dynamodb.meta.client  # accepts plain Python values, like the Table resource
@@ -24,6 +25,41 @@ loans = dynamodb.Table(LOANS_TABLE)
 equipment = dynamodb.Table(EQUIPMENT_TABLE)
 
 ACTIVE = ("REQUESTED", "ON_LOAN", "OVERDUE")
+
+# Borrowing dates, in Singapore calendar days. The website shows the same limits,
+# but only this check counts: a request that breaks a rule is refused with 400.
+MIN_NOTICE_DAYS = 3   # collect at least 3 days after today, so staff can prepare the item
+MAX_NOTICE_DAYS = 30  # and at most 30 days ahead, so units are not held for months
+MIN_LOAN_DAYS = 1     # return at least 1 day after collecting
+DUE_TIME = dt.time(17, 30)  # due back when the counter closes on the return date
+
+
+def _day(d: dt.date) -> str:
+    return f"{d.day} {d:%b %Y}"
+
+
+def loan_dates(start: str, end: str, today: dt.date | None = None) -> tuple[str, str, int]:
+    """Check the borrower's chosen dates. Returns (startDate, dueDate as UTC ISO, loan days)."""
+    try:
+        s, e = dt.date.fromisoformat(str(start)[:10]), dt.date.fromisoformat(str(end)[:10])
+    except ValueError:
+        raise ApiError(400, "BAD_DATES", "Choose a collection date and a return date.") from None
+    today = today or dt.datetime.now(SGT).date()
+    earliest, latest = today + dt.timedelta(days=MIN_NOTICE_DAYS), today + dt.timedelta(days=MAX_NOTICE_DAYS)
+    if s < earliest:
+        raise ApiError(400, "BAD_DATES", f"The collection date must be at least {MIN_NOTICE_DAYS} days from today "
+                                         f"(on or after {_day(earliest)}).")
+    if s > latest:
+        raise ApiError(400, "BAD_DATES", f"The collection date can be at most {MAX_NOTICE_DAYS} days ahead "
+                                         f"(on or before {_day(latest)}).")
+    days = (e - s).days
+    if days < MIN_LOAN_DAYS:
+        raise ApiError(400, "BAD_DATES", "The return date must be at least 1 day after the collection date.")
+    if days > LOAN_DAYS:
+        raise ApiError(400, "BAD_DATES", f"Loans can last at most {LOAN_DAYS} days "
+                                         f"(return on or before {_day(s + dt.timedelta(days=LOAN_DAYS))}).")
+    due = dt.datetime.combine(e, DUE_TIME, SGT).astimezone(dt.timezone.utc)
+    return s.isoformat(), due.isoformat().replace("+00:00", "Z"), days
 
 
 def make_loan_id(borrower_id: str, equipment_id: str, request_token: str) -> str:
@@ -52,7 +88,10 @@ def _transact(items: list) -> None:
             raise
 
 
-def request_loan(user, equipment_id: str, request_token: str) -> tuple[int, dict]:
+def request_loan(user, equipment_id: str, request_token: str, start_date: str, due_date: str,
+                 loan_days: int) -> tuple[int, dict]:
+    """Hold one unit for the borrower from now until it is returned (or the request ends).
+    Dates come from loan_dates(), already checked."""
     item = equipment.get_item(Key={"equipmentId": equipment_id},
                               ProjectionExpression="equipmentId, #n, category",
                               ExpressionAttributeNames={"#n": "name"}).get("Item")
@@ -69,8 +108,9 @@ def request_loan(user, equipment_id: str, request_token: str) -> tuple[int, dict
         "borrowerEmail": user.email,
         "borrowerName": user.name,
         "requestDate": now,
-        "dueDate": iso_in(days=LOAN_DAYS),  # provisional; reset when staff approve
-        "loanDays": LOAN_DAYS,
+        "startDate": start_date,            # collection day chosen by the borrower
+        "dueDate": due_date,                # return deadline chosen by the borrower
+        "loanDays": loan_days,
         "loanStatus": "REQUESTED",
         "updatedAt": now,
         "updatedBy": user.email,

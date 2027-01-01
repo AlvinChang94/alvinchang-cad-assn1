@@ -115,6 +115,8 @@ def build_site(outputs: dict, params: dict) -> bytes:
         "campusId": params["CampusId"],
         "campusName": params.get("CampusName", params["CampusId"]),
         "version": version(),
+        # Longest loan a student may choose here; the API enforces the same LoanDays value.
+        "maxLoanDays": int(params.get("LoanDays", 7)),
     }
     # Only present once the backend exists (Part 2 onwards).
     for key, out in [("apiUrl", "ApiUrl"), ("cognitoDomain", "CognitoDomain"),

@@ -18,7 +18,7 @@ import uuid
 
 from boto3.dynamodb.conditions import Key
 
-from helpers import Client, cleanup_item, outputs, session, stamp, test_user_token
+from helpers import loan_body, Client, cleanup_item, outputs, session, stamp, test_user_token
 
 N_STUDENTS = 10
 
@@ -53,7 +53,7 @@ def main() -> None:
         client.call("GET", f"/equipment/{eid}")  # open the TLS connection before the race
         barrier.wait()
         t0 = time.perf_counter()
-        final, data, first = client.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())},
+        final, data, first = client.call("POST", "/loans", loan_body(eid),
                                          retry=True)
         results[i] = (first, final, data.get("error"), data.get("loanId"), (time.perf_counter() - t0) * 1000)
 

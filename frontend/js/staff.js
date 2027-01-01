@@ -2,7 +2,7 @@
 // Hiding this page from students is only for convenience: every staff action is
 // also checked by the API (JWT authoriser + group check in the Lambda).
 import { escapeHtml } from "./app.js";
-import { apiGet, apiPost, fmtDate, STATUS_LABEL } from "./api.js";
+import { apiGet, apiPost, fmtDate, fmtDay, STATUS_LABEL } from "./api.js";
 import { currentUser, signIn } from "./auth.js";
 import { CATEGORIES } from "./data.js";
 
@@ -33,7 +33,7 @@ const ACTIONS = {
 };
 
 async function loadQueue() {
-  queueBody.innerHTML = `<tr><td colspan="6">Loading...</td></tr>`;
+  queueBody.innerHTML = `<tr><td colspan="7">Loading...</td></tr>`;
   try {
     const { items } = await apiGet(`/loans?status=${status}`);
     queueBody.innerHTML = items.length ? items.map((l) => `
@@ -41,12 +41,13 @@ async function loadQueue() {
         <td>${escapeHtml(l.equipmentName)}</td>
         <td>${escapeHtml(l.borrowerName)}<br><small>${escapeHtml(l.borrowerEmail)}</small></td>
         <td>${fmtDate(l.requestDate)}</td>
+        <td>${l.startDate ? fmtDay(l.startDate) : "&mdash;"}</td>
         <td>${fmtDate(l.dueDate)}</td>
         <td><span class="badge ${escapeHtml(l.loanStatus)}">${STATUS_LABEL[l.loanStatus]}</span></td>
         <td>${ACTIONS[status].map(([a, label, cls]) =>
           `<button class="btn ${cls} btn-sm" data-action="${a}" data-id="${escapeHtml(l.loanId)}">${label}</button>`).join(" ")}
           <button class="btn btn-outline btn-sm" data-history="${escapeHtml(l.loanId)}">History</button></td>
-      </tr>`).join("") : `<tr><td colspan="6">No loans with this status.</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="7">No loans with this status.</td></tr>`;
   } catch (err) {
     queueBody.innerHTML = "";
     note(queueMsg, err.message, "error");

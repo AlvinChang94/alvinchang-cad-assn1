@@ -3,6 +3,7 @@ import datetime as dt
 import pathlib
 import sys
 import time
+import uuid
 
 import requests
 
@@ -10,6 +11,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 from campus import outputs, session, test_user_token  # noqa: E402
 
 RETRYABLE = {429, 502, 503, 504}
+SGT = dt.timezone(dt.timedelta(hours=8))
+
+
+def loan_body(equipment_id: str, token: str | None = None, notice_days: int = 3, days: int = 1) -> dict:
+    """POST /loans body with borrowing dates that follow the rules (Singapore calendar days)."""
+    start = dt.datetime.now(SGT).date() + dt.timedelta(days=notice_days)
+    return {"equipmentId": equipment_id, "requestToken": token or str(uuid.uuid4()),
+            "startDate": start.isoformat(), "endDate": (start + dt.timedelta(days=days)).isoformat()}
 
 
 def stamp() -> str:

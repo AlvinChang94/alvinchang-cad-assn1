@@ -8,7 +8,7 @@ import argparse
 import sys
 import uuid
 
-from helpers import campus_clients, cleanup_item, stamp
+from helpers import loan_body, campus_clients, cleanup_item, stamp
 
 results = []
 
@@ -51,18 +51,22 @@ def main() -> None:
     check("upload of a non-image type refused", s == 400, f"{s} {d.get('error')}")
     s, d, _ = student.call("GET", "/loans?status=REQUESTED")
     check("student cannot read the staff loan queue", s == 403, f"{s} {d.get('error')}")
-    s, d, _ = staff.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())})
+    s, d, _ = staff.call("POST", "/loans", loan_body(eid))
     check("staff cannot borrow (only students request loans)", s == 403, f"{s} {d.get('error')}")
+    s, d, _ = student.call("POST", "/loans", loan_body(eid, notice_days=1))
+    check("collection date less than 3 days ahead refused", s == 400, f"{s} {d.get('message')}")
+    s, d, _ = student.call("POST", "/loans", loan_body(eid, days=0))
+    check("return date not after the collection date refused", s == 400, f"{s} {d.get('message')}")
 
     try:
         print("\n[Loan lifecycle, idempotency and double-lending]")
         token = str(uuid.uuid4())
-        s1, loan, _ = student.call("POST", "/loans", {"equipmentId": eid, "requestToken": token})
+        s1, loan, _ = student.call("POST", "/loans", loan_body(eid, token))
         check("student requests the only unit", s1 == 201 and loan.get("loanStatus") == "REQUESTED", f"{s1} {loan.get('loanId')}")
-        s2, again, _ = student.call("POST", "/loans", {"equipmentId": eid, "requestToken": token})
+        s2, again, _ = student.call("POST", "/loans", loan_body(eid, token))
         check("same request token again returns the SAME loan (no second unit taken)",
               s2 == 200 and again.get("loanId") == loan.get("loanId"), f"{s2} {again.get('loanId')}")
-        s, d, _ = student2.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())})
+        s, d, _ = student2.call("POST", "/loans", loan_body(eid))
         check("second student refused: no units left", s == 409, f"{s} {d.get('error')}: {d.get('message')}")
         s, d, _ = anon.call("GET", f"/equipment/{eid}")
         check("availableUnits is 0 while the request is held", d.get("availableUnits") == 0, f"availableUnits={d.get('availableUnits')}")
@@ -91,12 +95,12 @@ def main() -> None:
               d.get("availableUnits") == 1 and d.get("totalUnits") == 1, f"{d.get('availableUnits')}/{d.get('totalUnits')}")
 
         print("\n[Cancel and reject release the unit]")
-        s, l2, _ = student2.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())})
+        s, l2, _ = student2.call("POST", "/loans", loan_body(eid))
         s, d, _ = student.call("POST", f"/loans/{l2['loanId']}/cancel", {})
         check("a student cannot cancel someone else's request", s == 404, str(s))
         s, d, _ = student2.call("POST", f"/loans/{l2['loanId']}/cancel", {})
         check("borrower cancels own request", s == 200 and d.get("loanStatus") == "CANCELLED", str(s))
-        s, l3, _ = student.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())})
+        s, l3, _ = student.call("POST", "/loans", loan_body(eid))
         s, d, _ = staff.call("POST", f"/loans/{l3['loanId']}/reject", {"reason": "Item reserved for an exam"})
         check("staff rejects a request", s == 200 and d.get("loanStatus") == "REJECTED", str(s))
         s, d, _ = anon.call("GET", f"/equipment/{eid}")

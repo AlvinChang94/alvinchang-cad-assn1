@@ -62,6 +62,13 @@ export function fmtDate(iso) {
   return new Date(iso).toLocaleString("en-SG", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+// A calendar day such as "2027-01-05" -> "Tue, 5 Jan 2027" (the collection date has no time).
+export function fmtDay(date) {
+  if (!date) return "";
+  return new Date(`${date}T12:00:00+08:00`).toLocaleDateString("en-SG", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Singapore" });
+}
+
 export const STATUS_LABEL = {
   REQUESTED: "Requested", ON_LOAN: "On loan", OVERDUE: "Overdue", RETURNED: "Returned",
   REJECTED: "Rejected", CANCELLED: "Cancelled", EXPIRED: "Expired",

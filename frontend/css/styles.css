@@ -183,6 +183,12 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.plain:disabled { opacity: .7; }
 .form-actions { margin-top: 1.5rem; display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
 .btn-row { display: flex; gap: .75rem; flex-wrap: wrap; }
+/* Loan request dates in the catalogue dialog */
+.request-form { margin-top: 1rem; border-top: 1px solid var(--line, #dde3ec); padding-top: 1rem; }
+.request-legend { font-weight: 700; font-size: 1.05rem; padding: 0; margin-bottom: .5rem; }
+.date-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem 1rem; }
+.request-form .form-actions { margin-top: 1rem; }
+.request-form .notice { margin-top: .75rem; }
 
 /* Messages */
 .notice { padding: .8rem 1rem; border-radius: 8px; margin: 1rem 0; border-left: 5px solid; background: #fff; }

@@ -169,8 +169,22 @@ function openDetails(item) {
   document.getElementById("dlg-desc").textContent = item.description;
   const slot = document.getElementById("dlg-request");
   slot.innerHTML = "";
-  if (hooks.renderRequest) hooks.renderRequest(slot, item, () => load({ fresh: true }));
+  if (hooks.renderRequest) hooks.renderRequest(slot, item, () => afterRequest(item));
   dialog.showModal();
+}
+
+// A request holds one unit, so show it gone from the shelf straight away, then
+// refresh the grid from the server. The list is read from an index that can lag a
+// moment behind the write, so it is never allowed to show the unit as still there.
+async function afterRequest(item) {
+  const left = Math.max(0, item.availableUnits - 1);
+  document.getElementById("dlg-stock").innerHTML = stockLabel({ ...item, availableUnits: left });
+  await load({ fresh: true });
+  const listed = fetched.items.find((i) => i.equipmentId === item.equipmentId);
+  if (listed && listed.availableUnits > left) {
+    listed.availableUnits = left;
+    render();
+  }
 }
 
 grid.addEventListener("click", (e) => {
@@ -182,12 +196,23 @@ grid.addEventListener("click", (e) => {
 
 document.getElementById("dlg-close").addEventListener("click", () => dialog.close());
 
+// Borrowing dates are Singapore calendar days. The API checks the same rules and
+// refuses a request that breaks one, so these only guide the student.
+const MIN_NOTICE_DAYS = 3;
+const MAX_NOTICE_DAYS = 30;
+const sgToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date()); // YYYY-MM-DD
+function addDays(date, n) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 // Part 2: once the live API exists, the details dialog offers a loan request.
 // One request token is created each time the dialog opens, so double-clicks and
 // automatic retries all map to the same loan on the server (idempotency).
 getConfig().then(async (cfg) => {
   if (!cfg.apiUrl) return;
-  const { apiPost, fmtDate } = await import("./api.js");
+  const { apiPost } = await import("./api.js");
   const { currentUser, signIn } = await import("./auth.js");
   hooks.renderRequest = (slot, item, reload) => {
     if (!currentUser()) {
@@ -204,17 +229,49 @@ getConfig().then(async (cfg) => {
       return;
     }
     const token = crypto.randomUUID();
-    slot.innerHTML = `<button class="btn btn-primary" type="button">Request this item</button><div class="notice" role="status" aria-live="polite"></div>`;
-    const btn = slot.querySelector("button");
-    const out = slot.querySelector(".notice");
-    btn.addEventListener("click", async () => {
+    const maxDays = cfg.maxLoanDays || 7;
+    const first = addDays(sgToday(), MIN_NOTICE_DAYS);
+    slot.innerHTML = `
+      <form class="request-form" novalidate>
+        <fieldset class="plain">
+          <legend class="request-legend">When do you need it?</legend>
+          <div class="date-row">
+            <div class="field"><label for="req-start">Collect on</label>
+              <input type="date" id="req-start" required min="${first}" max="${addDays(sgToday(), MAX_NOTICE_DAYS)}" value="${first}" aria-describedby="req-rules"></div>
+            <div class="field"><label for="req-end">Return by</label>
+              <input type="date" id="req-end" required aria-describedby="req-rules"></div>
+          </div>
+          <p class="hint" id="req-rules">Collect at least ${MIN_NOTICE_DAYS} days from today, and return 1 to ${maxDays} days later, by 5:30 pm.</p>
+        </fieldset>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Request this item</button></div>
+        <div class="notice" role="status" aria-live="polite"></div>
+      </form>`;
+    const form = slot.querySelector("form");
+    const start = form.querySelector("#req-start");
+    const end = form.querySelector("#req-end");
+    const btn = form.querySelector("button");
+    const out = form.querySelector(".notice");
+    // The return date must be 1 to maxDays days after the collection date.
+    const fitEnd = () => {
+      if (!start.value) return;
+      end.min = addDays(start.value, 1);
+      end.max = addDays(start.value, maxDays);
+      if (!end.value || end.value < end.min || end.value > end.max) end.value = end.min;
+    };
+    start.addEventListener("change", fitEnd);
+    fitEnd();
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!form.reportValidity()) return; // the browser explains which date is out of range
       btn.disabled = true;
       btn.textContent = "Requesting...";
       try {
-        const loan = await apiPost("/loans", { equipmentId: item.equipmentId, requestToken: token }, { retry: true });
+        await apiPost("/loans", { equipmentId: item.equipmentId, requestToken: token,
+          startDate: start.value, endDate: end.value }, { retry: true });
         out.className = "notice ok";
-        out.innerHTML = `Requested. One unit is held for you while staff approve it (provisional due date ${escapeHtml(fmtDate(loan.dueDate))}). See <a href="my-loans.html">My loans</a>.`;
+        out.innerHTML = `1 unit has been requested and held for you while staff approve it. See <a href="my-loans.html">My loans</a>.`;
         btn.textContent = "Requested";
+        form.querySelector("fieldset").disabled = true;
         reload();
       } catch (err) {
         out.className = "notice error";

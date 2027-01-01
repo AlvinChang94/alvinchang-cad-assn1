@@ -19,7 +19,7 @@ import uuid
 import requests
 from PIL import Image, ImageDraw
 
-from helpers import campus_clients, cleanup_item, outputs, session, stamp
+from helpers import loan_body, campus_clients, cleanup_item, outputs, session, stamp
 
 results = []
 
@@ -115,7 +115,7 @@ def main():
     try:
         loans = {}
         for label in ("reminder", "overdue", "expiry"):
-            s, loan, _ = student.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())})
+            s, loan, _ = student.call("POST", "/loans", loan_body(eid))
             loans[label] = loan["loanId"]
         for label in ("reminder", "overdue"):
             staff.call("POST", f"/loans/{loans[label]}/approve", {})
