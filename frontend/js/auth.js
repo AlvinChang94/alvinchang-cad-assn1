@@ -122,8 +122,9 @@ async function renderNav() {
     document.getElementById("sign-in").addEventListener("click", () => signIn());
     return;
   }
-  ul.insertAdjacentHTML("beforeend", link("my-loans.html", "My loans") + link("preferences.html", "Alerts") +
-    (user.isStaff ? link("staff.html", "Staff") : ""));
+  // Only students borrow, so staff get the Staff dashboard instead of My loans.
+  ul.insertAdjacentHTML("beforeend", (user.isStaff ? "" : link("my-loans.html", "My loans")) +
+    link("preferences.html", "Alerts") + (user.isStaff ? link("staff.html", "Staff") : ""));
 
   const role = user.isStaff ? "Staff" : "Student";
   const initial = (user.name || user.email || "?").trim().charAt(0).toUpperCase();

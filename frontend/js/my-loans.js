@@ -57,10 +57,16 @@ body.addEventListener("click", async (e) => {
   }
 });
 
-if (!currentUser()) {
+const user = currentUser();
+if (!user) {
   body.innerHTML = "";
   show("Please sign in to see your loans.");
   signIn();
+} else if (user.isStaff) {
+  // Staff do not borrow; their loan work is on the Staff dashboard.
+  document.getElementById("loans-table").closest(".table-scroll").hidden = true;
+  msg.className = "notice info";
+  msg.innerHTML = 'Only students borrow equipment. Staff manage all loans from the <a href="staff.html">Staff dashboard</a>.';
 } else {
   load();
 }

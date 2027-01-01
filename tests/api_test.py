@@ -51,6 +51,8 @@ def main() -> None:
     check("upload of a non-image type refused", s == 400, f"{s} {d.get('error')}")
     s, d, _ = student.call("GET", "/loans?status=REQUESTED")
     check("student cannot read the staff loan queue", s == 403, f"{s} {d.get('error')}")
+    s, d, _ = staff.call("POST", "/loans", {"equipmentId": eid, "requestToken": str(uuid.uuid4())})
+    check("staff cannot borrow (only students request loans)", s == 403, f"{s} {d.get('error')}")
 
     try:
         print("\n[Loan lifecycle, idempotency and double-lending]")

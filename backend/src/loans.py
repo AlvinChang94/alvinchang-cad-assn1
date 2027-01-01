@@ -1,6 +1,6 @@
 """Loans API.
 
-POST /loans                       student/staff  - request an item (holds one unit)
+POST /loans                       student        - request an item (holds one unit); staff refused
 GET  /loans/mine                  signed in      - my loans (always filtered by token subject)
 GET  /loans?status=REQUESTED      staff          - staff queue by status
 GET  /loans/{id}                  owner or staff
@@ -14,7 +14,7 @@ import re
 
 from boto3.dynamodb.conditions import Key
 
-from common.auth import get_user, require_staff
+from common.auth import get_user, require_staff, require_student
 from common.aws import LOAN_DAYS, iso_in, local_time, now_iso
 from common.http import ApiError, body_json, handle, respond
 from common import loanops, notify
@@ -27,7 +27,7 @@ STATUSES = ("REQUESTED", "ON_LOAN", "OVERDUE", "RETURNED", "REJECTED", "CANCELLE
 
 
 def create_loan(event):
-    user = get_user(event)
+    user = require_student(event)
     data = body_json(event)
     equipment_id = str(data.get("equipmentId", ""))
     token = str(data.get("requestToken", ""))

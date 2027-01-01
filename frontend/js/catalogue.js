@@ -195,6 +195,10 @@ getConfig().then(async (cfg) => {
       slot.querySelector("button").addEventListener("click", () => signIn(`/catalogue.html?category=${encodeURIComponent(item.category)}`));
       return;
     }
+    if (currentUser().isStaff) {
+      slot.innerHTML = `<p class="notice info">Only students can borrow equipment. Manage loans from the <a href="staff.html">Staff dashboard</a>.</p>`;
+      return;
+    }
     if (item.availableUnits < 1) {
       slot.innerHTML = `<p class="notice info">All units are on loan. Check back later.</p>`;
       return;

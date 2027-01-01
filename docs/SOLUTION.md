@@ -175,7 +175,9 @@ with the official AWS icons for the report.
 `students` groups, hosted sign-in page (authorisation code + PKCE), PreSignUp trigger
 (only school email domains may self-register), PostConfirmation trigger (new users join
 `students`), API Gateway JWT authoriser, and a group check inside every Lambda. Staff can
-only be created or promoted with an admin script that needs AWS credentials. Students' loan
+only be created or promoted with an admin script that needs AWS credentials. Only students
+can request loans: a staff account is refused with 403, so nobody can approve their own
+request (the brief: "students may request … only staff may … approve"). Students' loan
 lists always use the user id from the verified token. *Why:* managed, audited sign-in with
 password policy, email verification and recovery; two independent layers of authorisation.
 *Alternative considered:* a home-made users table with password hashing and session

@@ -60,3 +60,12 @@ def require_staff(event) -> User:
     if not user.is_staff:
         raise ApiError(403, "STAFF_ONLY", "Only staff can do this.")
     return user
+
+
+def require_student(event) -> User:
+    """Borrowing is for students only. Staff approve loans, so a staff account that
+    could also borrow could approve its own request."""
+    user = get_user(event)
+    if user.role != "student":
+        raise ApiError(403, "STUDENTS_ONLY", "Only students can borrow equipment. Staff manage loans from the Staff dashboard.")
+    return user
