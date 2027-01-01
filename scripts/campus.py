@@ -18,6 +18,31 @@ def outputs(campus: str) -> dict:
     return {o["OutputKey"]: o["OutputValue"] for o in stack.get("Outputs", [])}
 
 
+def stream_triggers(campus: str) -> list[dict]:
+    """The campus's DynamoDB-stream triggers (audit trail, new-item alerts)."""
+    prefix = f":function:cels-{campus}-"
+    found = []
+    for page in session.client("lambda").get_paginator("list_event_source_mappings").paginate():
+        found += [m for m in page["EventSourceMappings"]
+                  if prefix in m["FunctionArn"] and ":dynamodb:" in m.get("EventSourceArn", "")]
+    return found
+
+
+def enable_stream_triggers(campus: str) -> list[str]:
+    """Switch back on any stream trigger that Lambda has disabled; returns what was re-enabled.
+
+    In Learner Lab, when a session ends the account policy denies dynamodb:DescribeStream.
+    Lambda then disables the trigger for good, and it stays off after the lab restarts.
+    CloudFormation does not notice (the template did not change), so deploy.py calls this.
+    """
+    fixed = []
+    for m in stream_triggers(campus):
+        if m["State"] in ("Disabled", "Disabling"):
+            session.client("lambda").update_event_source_mapping(UUID=m["UUID"], Enabled=True)
+            fixed.append(f"{m['FunctionArn'].split(':')[-1]} <- {m['EventSourceArn'].split('/')[1]}")
+    return fixed
+
+
 def random_password() -> str:
     alphabet = string.ascii_letters + string.digits
     while True:

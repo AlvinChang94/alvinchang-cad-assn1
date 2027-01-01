@@ -8,7 +8,7 @@ import time
 
 import requests
 
-from campus import outputs
+from campus import outputs, stream_triggers
 
 
 def smoke(campus: str, expect_version: str | None = None) -> bool:
@@ -64,6 +64,11 @@ def smoke(campus: str, expect_version: str | None = None) -> bool:
             "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"})
         return r.status_code == 302 and "/login" in r.headers.get("Location", ""), r.status_code
 
+    def triggers_enabled():
+        states = {m["FunctionArn"].split(":")[-1]: m["State"] for m in stream_triggers(campus)}
+        ok = bool(states) and all(s in ("Enabled", "Enabling", "Updating") for s in states.values())
+        return ok, ", ".join(f"{k}={v}" for k, v in sorted(states.items())) or "none found"
+
     print(f"Smoke tests for campus {campus}: {site}")
     check("website home page loads", site_home)
     check("config.json points at this campus's API", site_config)
@@ -72,6 +77,7 @@ def smoke(campus: str, expect_version: str | None = None) -> bool:
     check("live catalogue API returns items", catalogue)
     check("staff endpoint refuses anonymous calls", staff_needs_auth)
     check("hosted sign-in page accepts the callback URL", sign_in_page)
+    check("stream triggers (audit trail, new-item alerts) are enabled", triggers_enabled)
     print(f"  {sum(checks)}/{len(checks)} smoke checks passed")
     return all(checks)
 

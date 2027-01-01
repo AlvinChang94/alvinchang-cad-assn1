@@ -2,7 +2,7 @@
 // Hiding this page from students is only for convenience: every staff action is
 // also checked by the API (JWT authoriser + group check in the Lambda).
 import { escapeHtml } from "./app.js";
-import { apiGet, apiPost, fmtDate, fmtDay, STATUS_LABEL } from "./api.js";
+import { apiGet, apiPost, fmtDate, fmtDay, fmtShort, STATUS_LABEL } from "./api.js";
 import { currentUser, signIn } from "./auth.js";
 import { CATEGORIES } from "./data.js";
 
@@ -32,22 +32,53 @@ const ACTIONS = {
   RETURNED: [],
 };
 
+const CHEVRON = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// One summary row per loan (what staff need to decide), plus a hidden row with the
+// full record and its audit history, opened with Details.
+function loanRows(l) {
+  const id = escapeHtml(l.loanId);
+  const dates = l.startDate
+    ? `${fmtShort(l.startDate)} &rarr; ${fmtShort(l.dueDate)}`
+    : `Due ${fmtShort(l.dueDate)}`;
+  const detail = (label, value) => value ? `<div><dt>${label}</dt><dd>${value}</dd></div>` : "";
+  return `
+    <tr class="loan-row">
+      <td><strong>${escapeHtml(l.equipmentName)}</strong></td>
+      <td>${escapeHtml(l.borrowerName)}</td>
+      <td class="nowrap">${dates}</td>
+      <td><span class="badge ${escapeHtml(l.loanStatus)}">${STATUS_LABEL[l.loanStatus]}</span></td>
+      <td><div class="queue-actions">
+        ${ACTIONS[status].map(([a, label, cls]) =>
+          `<button class="btn ${cls} btn-sm" data-action="${a}" data-id="${id}">${label}</button>`).join("")}
+        <button class="btn btn-outline btn-sm details-toggle" aria-expanded="false" aria-controls="d-${id}"
+          data-details="${id}">Details ${CHEVRON}</button>
+      </div></td>
+    </tr>
+    <tr class="details-row" id="d-${id}" hidden>
+      <td colspan="5">
+        <dl class="loan-details">
+          ${detail("Borrower", `${escapeHtml(l.borrowerName)}<br><a href="mailto:${escapeHtml(l.borrowerEmail)}">${escapeHtml(l.borrowerEmail).replace("@", "@<wbr>")}</a>`)}
+          ${detail("Requested", fmtDate(l.requestDate))}
+          ${detail("Collect", l.startDate ? fmtDay(l.startDate) : "")}
+          ${detail("Due back", fmtDate(l.dueDate))}
+          ${detail("Loan length", l.loanDays ? `${l.loanDays} day${l.loanDays == 1 ? "" : "s"}` : "")}
+          ${detail("Approved", l.approvedAt ? `${fmtDate(l.approvedAt)} by ${escapeHtml(l.approvedBy || "")}` : "")}
+          ${detail("Returned", l.returnedAt ? `${fmtDate(l.returnedAt)} to ${escapeHtml(l.returnedTo || "")}` : "")}
+          ${detail("Loan ID", `<code>${id}</code>`)}
+        </dl>
+        <h3 class="history-title">History</h3>
+        <div class="history" data-history="${id}"><p class="hint">Loading...</p></div>
+      </td>
+    </tr>`;
+}
+
 async function loadQueue() {
-  queueBody.innerHTML = `<tr><td colspan="7">Loading...</td></tr>`;
+  queueBody.innerHTML = `<tr><td colspan="5">Loading...</td></tr>`;
   try {
     const { items } = await apiGet(`/loans?status=${status}`);
-    queueBody.innerHTML = items.length ? items.map((l) => `
-      <tr>
-        <td>${escapeHtml(l.equipmentName)}</td>
-        <td>${escapeHtml(l.borrowerName)}<br><small>${escapeHtml(l.borrowerEmail)}</small></td>
-        <td>${fmtDate(l.requestDate)}</td>
-        <td>${l.startDate ? fmtDay(l.startDate) : "&mdash;"}</td>
-        <td>${fmtDate(l.dueDate)}</td>
-        <td><span class="badge ${escapeHtml(l.loanStatus)}">${STATUS_LABEL[l.loanStatus]}</span></td>
-        <td>${ACTIONS[status].map(([a, label, cls]) =>
-          `<button class="btn ${cls} btn-sm" data-action="${a}" data-id="${escapeHtml(l.loanId)}">${label}</button>`).join(" ")}
-          <button class="btn btn-outline btn-sm" data-history="${escapeHtml(l.loanId)}">History</button></td>
-      </tr>`).join("") : `<tr><td colspan="7">No loans with this status.</td></tr>`;
+    queueBody.innerHTML = items.length ? items.map(loanRows).join("")
+      : `<tr><td colspan="5">No loans with this status.</td></tr>`;
   } catch (err) {
     queueBody.innerHTML = "";
     note(queueMsg, err.message, "error");
@@ -65,32 +96,37 @@ tabs.addEventListener("click", (e) => {
 
 queueBody.addEventListener("click", async (e) => {
   const act = e.target.closest("button[data-action]");
-  const hist = e.target.closest("button[data-history]");
+  const toggle = e.target.closest("button[data-details]");
   if (act) {
     act.disabled = true;
     try {
       const loan = await apiPost(`/loans/${encodeURIComponent(act.dataset.id)}/${act.dataset.action}`, {});
-      note(queueMsg, `${loan.equipmentName} for ${loan.borrowerEmail} is now ${STATUS_LABEL[loan.loanStatus]}.`, "ok");
+      note(queueMsg, `${loan.equipmentName} for ${loan.borrowerName || loan.borrowerEmail} is now ${STATUS_LABEL[loan.loanStatus]}.`, "ok");
       loadQueue();
     } catch (err) {
       note(queueMsg, err.message, "error");
       act.disabled = false;
     }
-  } else if (hist) {
-    showHistory(hist.dataset.history);
+  } else if (toggle) {
+    const row = document.getElementById(toggle.getAttribute("aria-controls"));
+    const open = toggle.getAttribute("aria-expanded") !== "true";
+    toggle.setAttribute("aria-expanded", String(open));
+    row.hidden = !open;
+    const box = row.querySelector(".history");
+    if (open && !box.dataset.loaded) {
+      box.dataset.loaded = "1";
+      loadHistory(box, toggle.dataset.details);
+    }
   }
 });
 
-async function showHistory(loanId) {
-  const box = document.getElementById("history");
-  box.hidden = false;
-  box.innerHTML = "<p>Loading history...</p>";
+async function loadHistory(box, loanId) {
   try {
     const { items } = await apiGet(`/audit/loan/${encodeURIComponent(loanId)}`);
-    box.innerHTML = `<h3>History of loan ${escapeHtml(loanId)}</h3><ol>${items.map((a) =>
-      `<li>${fmtDate(a.at)}: <strong>${escapeHtml(a.summary)}</strong> by ${escapeHtml(a.actor || "system")}</li>`).join("")}</ol>`;
+    box.innerHTML = `<ol>${items.map((a) =>
+      `<li><span class="hint">${fmtDate(a.at)}</span> <strong>${escapeHtml(a.summary)}</strong> by ${escapeHtml(a.actor || "system")}</li>`).join("")}</ol>`;
   } catch (err) {
-    box.innerHTML = `<p>${err.status === 404 ? "No history recorded for this loan yet." : escapeHtml(err.message)}</p>`;
+    box.innerHTML = `<p class="hint">${err.status === 404 ? "No history recorded for this loan yet." : escapeHtml(err.message)}</p>`;
   }
 }
 

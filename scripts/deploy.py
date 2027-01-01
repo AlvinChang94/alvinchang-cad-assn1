@@ -189,6 +189,11 @@ def main() -> None:
         if args.preview:
             return
 
+    # Learner Lab can leave the stream triggers disabled after a session ends (see campus.py).
+    from campus import enable_stream_triggers
+    for fixed in enable_stream_triggers(args.campus):
+        log(f"Re-enabled stream trigger {fixed}")
+
     outputs = stack_outputs(session.client("cloudformation"), args.campus)
     deploy_site(session.client("amplify"), outputs["AmplifyAppId"], build_site(outputs, params))
     log("Stack outputs:")

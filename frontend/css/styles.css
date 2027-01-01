@@ -183,6 +183,29 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.plain:disabled { opacity: .7; }
 .form-actions { margin-top: 1.5rem; display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
 .btn-row { display: flex; gap: .75rem; flex-wrap: wrap; }
+/* Staff loan queue: summary rows with an expandable details row */
+table.queue td { vertical-align: middle; }
+.nowrap { white-space: nowrap; }
+.queue-actions { display: flex; gap: .5rem; justify-content: flex-end; flex-wrap: nowrap; }
+.queue-actions .btn { white-space: nowrap; }
+.details-toggle svg { margin-left: .3rem; transition: transform .15s; }
+.details-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+table.queue tr.loan-row:has(+ tr.details-row:not([hidden])) td { border-bottom-color: transparent; }
+.details-row td { background: #f7f9fd; padding: 1rem 1.25rem 1.25rem; }
+.loan-details { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .9rem 1.5rem; margin: 0; }
+.loan-details dt { color: var(--ink-soft); font-size: .82rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.loan-details dd { margin: .15rem 0 0; overflow-wrap: break-word; }
+.history-title { font-size: 1rem; margin: 1.25rem 0 .4rem; }
+.history ol { margin: 0; padding-left: 1.2rem; }
+.history li { margin-bottom: .25rem; }
+@media (max-width: 640px) {  /* phones: each loan becomes a stacked card, buttons below */
+  table.queue thead { display: none; }
+  table.queue, table.queue tbody, table.queue tr, table.queue td { display: block; width: 100%; }
+  table.queue tr.loan-row { padding: .8rem; border-bottom: 1px solid var(--line); }
+  table.queue tr.loan-row td { border: 0; padding: .1rem 0; }
+  table.queue .queue-actions { justify-content: flex-start; flex-wrap: wrap; margin-top: .5rem; }
+}
+
 /* Loan request dates in the catalogue dialog */
 .request-form { margin-top: 1rem; border-top: 1px solid var(--line, #dde3ec); padding-top: 1rem; }
 .request-legend { font-weight: 700; font-size: 1.05rem; padding: 0; margin-bottom: .5rem; }

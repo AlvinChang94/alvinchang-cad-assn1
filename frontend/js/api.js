@@ -69,6 +69,14 @@ export function fmtDay(date) {
     weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Singapore" });
 }
 
+// Short form for table summaries: a day ("2027-01-05") or a time (ISO) -> "Tue 5 Jan".
+export function fmtShort(value) {
+  if (!value) return "";
+  const when = value.length === 10 ? new Date(`${value}T12:00:00+08:00`) : new Date(value);
+  return when.toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Singapore" })
+    .replace(",", "");
+}
+
 export const STATUS_LABEL = {
   REQUESTED: "Requested", ON_LOAN: "On loan", OVERDUE: "Overdue", RETURNED: "Returned",
   REJECTED: "Rejected", CANCELLED: "Cancelled", EXPIRED: "Expired",

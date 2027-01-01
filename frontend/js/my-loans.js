@@ -1,4 +1,4 @@
-// My loans page: the API only ever returns the signed-in user's own loans.
+// My Loans page: the API only ever returns the signed-in user's own loans.
 import { escapeHtml } from "./app.js";
 import { apiGet, apiPost, fmtDate, fmtDay, STATUS_LABEL } from "./api.js";
 import { currentUser, signIn } from "./auth.js";

@@ -269,7 +269,7 @@ getConfig().then(async (cfg) => {
         await apiPost("/loans", { equipmentId: item.equipmentId, requestToken: token,
           startDate: start.value, endDate: end.value }, { retry: true });
         out.className = "notice ok";
-        out.innerHTML = `1 unit has been requested and held for you while staff approve it. See <a href="my-loans.html">My loans</a>.`;
+        out.innerHTML = `1 unit has been requested and held for you while staff approve it. See <a href="my-loans.html">My Loans</a>.`;
         btn.textContent = "Requested";
         form.querySelector("fieldset").disabled = true;
         reload();

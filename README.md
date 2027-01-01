@@ -59,7 +59,7 @@ for every campus; the parameter file is the only difference.
 ## Tests (run against a deployed campus)
 
 ```bash
-python tests/api_test.py --campus sit                       # 31 functional / role / state checks
+python tests/api_test.py --campus sit                       # 33 functional / role / state checks
 python tests/concurrency_test.py --campus sit --units 1 --requests 100
 python tests/naive_baseline.py --campus sit                 # negative control: oversells
 python tests/part3_test.py --campus sit                     # notifications, sweep, audit, photos

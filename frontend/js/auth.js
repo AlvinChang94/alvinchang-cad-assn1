@@ -105,7 +105,7 @@ export async function signOut() {
   location.assign(`${cfg.cognitoDomain}/logout?${q}`);
 }
 
-// Adds My loans / Alerts / Staff to the main navigation, and an account menu
+// Adds My Loans / Alerts / Staff to the main navigation, and an account menu
 // (who is signed in, and Sign out) beside it, so the bar stays on one line.
 async function renderNav() {
   const cfg = await getConfig();
@@ -122,8 +122,8 @@ async function renderNav() {
     document.getElementById("sign-in").addEventListener("click", () => signIn());
     return;
   }
-  // Only students borrow, so staff get the Staff dashboard instead of My loans.
-  ul.insertAdjacentHTML("beforeend", (user.isStaff ? "" : link("my-loans.html", "My loans")) +
+  // Only students borrow, so staff get the Staff dashboard instead of My Loans.
+  ul.insertAdjacentHTML("beforeend", (user.isStaff ? "" : link("my-loans.html", "My Loans")) +
     link("preferences.html", "Alerts") + (user.isStaff ? link("staff.html", "Staff") : ""));
 
   const role = user.isStaff ? "Staff" : "Student";

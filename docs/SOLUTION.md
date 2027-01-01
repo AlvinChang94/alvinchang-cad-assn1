@@ -33,7 +33,7 @@ Take each from `https://main.d28im492gfq67y.amplifyapp.com` with the address bar
 1. Home page (`/index.html`): "How borrowing works" four steps and loan rules.
 2. Catalogue (`/catalogue.html`), all items; then filtered to one category; then a search (e.g. "camera").
 3. The item details dialog.
-4. Help & contact (`/help.html`) with an FAQ expanded.
+4. Help & Contact (`/help.html`) with an FAQ expanded.
 5. The custom "page not found" page (open any wrong URL, e.g. `/nope`).
 6. The site at phone width (browser dev tools, 375 px) to show the responsive layout.
 7. Optional but strong: a Lighthouse report (Chrome DevTools → Lighthouse → Accessibility + Best practices).
@@ -88,16 +88,83 @@ tested the filter, the URL and the Back button.
 
 ### (e) Screenshots [SCREENSHOT]
 
-Sign in on the live site with the demo accounts (`python scripts/users.py --campus sit demo-accounts`;
-passwords are written to `.build/demo-accounts-sit.json`, which is never committed):
+**Before you start.** Refresh the Learner Lab credentials, then create the demo logins
+(one staff, two students). The passwords go to `.build/demo-accounts-sit.json`, which is
+git-ignored; never paste them into this document.
 
-1. Staff → **Staff** page → *Add equipment* with a photo chosen (preview and suggested category visible), then the success message.
-2. The new item in the live catalogue (photo loaded from the private bucket via a signed URL).
-3. Catalogue filtered by category and searched.
-4. Student → item → *Request this item* → success message; the stock number drops.
-5. Student → **My loans** showing *Requested*.
-6. Staff → *Loan queue* (Requested tab) → *Approve*; then *On loan* tab → *Record return*.
-7. A sold-out item showing "All units are on loan" / the 409 message.
+```
+python scripts/reset_demo.py --campus sit --yes      # optional: clean catalogue, no old loans
+python scripts/users.py --campus sit demo-accounts
+```
+
+Use a normal browser window for one account and a private (incognito) window for the
+other, so two people can be signed in at once. Keep the address bar visible in every
+screenshot, so it is clear that each page came from the AWS address.
+
+**Features (staff and catalogue)**
+
+1. Staff (`staff.demo@…`) → **Staff** → *Add equipment*: choose a JPEG or PNG. Screenshot the
+   preview and the suggested category, then the "Added … It is now in the catalogue" message.
+2. *View in catalogue* → the new item's details. DevTools (F12) → Network → click the photo
+   request: the URL has `X-Amz-Signature` and `X-Amz-Expires`, so the photo came from the private
+   bucket through a short-lived signed URL. Paste the same URL without the part after `?` into
+   a new tab: S3 answers `AccessDenied`. Screenshot both.
+3. The catalogue filtered by one category, then searched (e.g. "camera"), then with
+   *Available now* ticked.
+
+**Requirement: each loan is recorded with the borrower, item, request date, due date and status**
+
+4. Student (`student.demo@…`) → open an item → choose *Collect on* and *Return by* → *Request
+   this item*. Screenshot the form with the dates, then the message "1 unit has been requested
+   and held for you while staff approve it". The stock badge drops by one.
+5. Show the date rules: choose a collection date less than 3 days away, or a return date on or
+   before the collection date, and press *Request this item*. Screenshot the browser's refusal.
+   The API applies the same rules (checked in `api_test.py`).
+6. Student → **My Loans**: the loan shows the item, *Requested*, the request date, the
+   collection date and the due date.
+7. Staff → **Staff** → *Loan queue*, *Requested* tab: the same loan with the borrower's name and
+   email. Screenshot.
+8. AWS console → DynamoDB → Tables → `cels-sit-loans` → *Explore table items* → open the loan.
+   Screenshot the whole record: `borrowerId`, `borrowerName`, `borrowerEmail` (borrower);
+   `equipmentId`, `equipmentName` (item); `requestDate`; `startDate`; `dueDate`; `loanStatus`.
+9. Walk the status through its life, screenshotting the loan queue tab and My Loans each time:
+   - *Approve* → **On loan** (the student's row says when to collect).
+   - *Record return* → **Returned**.
+   - **Overdue:** request and approve a second loan. In DynamoDB, edit its `dueDate` to yesterday,
+     e.g. `2026-12-31T09:30:00Z`. Then run the hourly job now:
+     `aws lambda invoke --function-name cels-sit-sweeper --region us-east-1 sweep.json`.
+     The loan moves to the *Overdue* tab. Say in the caption that you moved the due date to
+     demonstrate the rule.
+10. Staff → *Details* on that loan: the full record (borrower's email, request time, collection
+    and due dates, loan length, who approved it) and its *History*, i.e. every status change with
+    who made it and when (the audit trail in Part 3).
+
+**Requirement: the same unit cannot be lent to two students, even at the same moment**
+
+11. In the UI: staff adds an item with **1 unit**. Both students open it in their own window,
+    and both see "Only 1 left". Student 1 requests it (success). Student 2, whose page still
+    says 1 left, then requests it and gets "Sorry, no units of this item are available right
+    now." Screenshot both windows side by side.
+12. Truly simultaneous requests (clicking cannot be simultaneous, so a script does it). Each
+    request comes from a real signed-in test student and goes through the live API:
+    ```
+    python tests/concurrency_test.py --campus sit --requests 100 --units 1 --keep | tee evidence/v2/part2-concurrency-1.log
+    python tests/concurrency_test.py --campus sit --requests 100 --units 5 | tee evidence/v2/part2-concurrency-5.log
+    ```
+    Screenshot the summary lines (1 and 5 successes, the rest `409 NO_UNITS`). With `--keep`,
+    also screenshot that item in DynamoDB: `availableUnits` is 0, never negative, and
+    `cels-sit-loans` holds exactly one loan for it.
+13. The control experiment: the same race against a deliberately naive read-then-write version.
+    ```
+    python tests/naive_baseline.py --campus sit | tee evidence/v2/part2-naive.log
+    ```
+    It hands the single unit to many students, which shows why the transaction is needed.
+14. Code: screenshot `request_loan` in `backend/src/common/loanops.py`. It is one
+    `TransactWriteItems` call with `availableUnits >= :one` on the item and
+    `attribute_not_exists(loanId)` on the loan.
+15. The full API test (33 checks, including staff refused, bad dates refused, double request
+    with the same token giving the same loan, and the second student refused):
+    `python tests/api_test.py --campus sit | tee evidence/v2/part2-api.log`.
 
 ### (f) Database design [SCREENSHOT DynamoDB console: each table's keys, indexes, capacity mode, PITR]
 
@@ -117,7 +184,7 @@ short-lived uploads table).
 | Browse a category | Query `category-name-index` (already sorted by name) |
 | Browse all | Five category queries in parallel (no table scan) |
 | Search | Same queries + `contains(searchText, :q)` filter on a lower-case name+description field |
-| My loans | Query `borrower-index` with the user id taken from the verified token |
+| My Loans | Query `borrower-index` with the user id taken from the verified token |
 | Staff queue | Query `status-due-index` for one status |
 | Due soon / overdue | Query `status-due-index` with a `dueDate` range (Part 3 sweep) |
 
@@ -360,6 +427,7 @@ commit history).
 | 2026-12-21 | 4 | Claude Code | One-command campus, release pipeline with rollback, drift check | Scripts, second campus parameters | Fixed: stale Amplify job blocking deploys; false drift (header format, log ARN). **[YOU]** | Second campus 7/7 smoke + 30/30 API, isolation test, drift result |
 | 2026-12-21 | All | Claude Code | Draft of this solution document and diagram | Structure and factual sections | **[YOU: rewrite explanations in your own words]** | Checked each figure against `evidence/logs` |
 | 2026-12-29 | 1, 3, 4 | Claude Code | Rebuild in a new Learner Lab account; fix the failed deploy; build my availability badge and filter design; Singapore time in emails | Region and Amplify headers fixes, automatic clean-up of a failed first stack, badge/filter code, help page fixes | AI's 1.1.0 headers change had dropped the required `customHeaders` key (broke every new campus); deploy script relied on the CLI's default region. **[YOU]** | Stack events, cfn-lint, unit tests, headless-browser test of filters and Back button, contrast check, **[YOU: your own browser check]** |
+| 2027-01-01 | 2, 3 | Claude Code | My design changes: only students borrow; students choose collection and return dates (at least 3 days' notice, at least 1 day long); staff add-equipment flow; demo reset script | Role check, date rules (server and form), tests, reset script | **[YOU: e.g. the limits you chose, the wording you changed]** | Unit tests (26), headless-browser tests with a mock API, **[YOU: live api_test run and browser check]** |
 
 ## Appendix B: AI declaration [YOU]
 
