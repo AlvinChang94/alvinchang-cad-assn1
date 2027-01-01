@@ -49,6 +49,8 @@ python scripts/new-campus.py --campus sit          # first time: stack + seed + 
 python scripts/deploy.py --campus sit              # later: infrastructure + website
 python scripts/deploy.py --campus sit --site-only  # website only (about 20 s)
 python scripts/deploy.py --campus sit --preview    # show the change set, change nothing
+python scripts/reset_demo.py --campus sit          # show what a reset to the demo data would delete
+python scripts/reset_demo.py --campus sit --yes    # reset: no loans, only the sample items, no uploaded photos
 ```
 
 Campus settings live in `infra/campuses/<campus>.json`. The template and code are the same
@@ -57,7 +59,7 @@ for every campus; the parameter file is the only difference.
 ## Tests (run against a deployed campus)
 
 ```bash
-python tests/api_test.py --campus sit                       # 30 functional / role / state checks
+python tests/api_test.py --campus sit                       # 31 functional / role / state checks
 python tests/concurrency_test.py --campus sit --units 1 --requests 100
 python tests/naive_baseline.py --campus sit                 # negative control: oversells
 python tests/part3_test.py --campus sit                     # notifications, sweep, audit, photos
