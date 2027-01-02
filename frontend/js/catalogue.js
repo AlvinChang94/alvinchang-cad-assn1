@@ -225,7 +225,7 @@ getConfig().then(async (cfg) => {
       return;
     }
     if (item.availableUnits < 1) {
-      slot.innerHTML = `<p class="notice info">All units are on loan. Check back later.</p>`;
+      slot.innerHTML = `<p class="notice info">All units are on loan or held for other requests, so this item cannot be requested for any dates until one is returned. Check back later.</p>`;
       return;
     }
     const token = crypto.randomUUID();

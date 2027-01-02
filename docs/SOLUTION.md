@@ -104,7 +104,7 @@ screenshot, so it is clear that each page came from the AWS address.
 **Features (staff and catalogue)**
 
 1. Staff (`staff.demo@…`) → **Staff** → *Add equipment*: choose a JPEG or PNG. Screenshot the
-   preview and the suggested category, then the "Added … It is now in the catalogue" message.
+   preview and the suggested category, then the "Added … to the catalogue" message.
 2. *View in catalogue* → the new item's details. DevTools (F12) → Network → click the photo
    request: the URL has `X-Amz-Signature` and `X-Amz-Expires`, so the photo came from the private
    bucket through a short-lived signed URL. Paste the same URL without the part after `?` into
@@ -193,25 +193,24 @@ short-lived uploads table).
 I chose Amazon DynamoDB with on-demand capacity. The access patterns are few and known in
 advance, and each is served by a key or index query rather than a scan: equipment by
 category (sorted by name), a student's loans, the staff queue by status, and loans due
-before a date. On-demand capacity scales with traffic and costs nothing when idle, and
-Lambda reaches DynamoDB without a VPC or connection pool. Relational RDS would give joins
-and ad-hoc SQL, but bills every hour and needs a VPC. A full-text engine such as OpenSearch
-was rejected on cost; a contains filter on a lower-case search field is enough for a
-catalogue of this size.
+before a date. On-demand capacity scales with traffic and costs nothing when idle.
+Relational RDS would give joins and ad-hoc SQL, but bills every hour and needs a VPC.
+OpenSearch was rejected on cost; a contains filter on a lower-case search field suffices.
 
 Double lending is prevented by one TransactWriteItems call: decrement `availableUnits` only
 if it is at least 1, and create the loan only if its id does not exist. Both succeed or
 neither does. The loan id is a hash of borrower, item and a per-click request token, so a
 double-click or retry returns the original loan instead of taking another unit. Rejecting,
 cancelling, expiring and returning are also transactions, guarded so that stock can never
-exceed `totalUnits`.
+exceed `totalUnits`. A unit stays held from request to return, so an item with no stock
+cannot be requested even for non-overlapping dates; per-date booking is future work (p).
 
 Evidence: 100 simultaneous requests for one unit produced exactly one success and 99
 "no units" responses; for five units, exactly five. A deliberately naive read-then-write
 version, run against the same tables in the same way, gave one unit to all 50 students
-(`part2-05`, `part2-06`). A further 30 functional checks all pass (`part2-04`).
+(`part2-05`, `part2-06`). A further 33 functional checks all pass (`part2-04`).
 
-*(≈241 words; recount after editing.)*
+*(≈246 words; recount after editing.)*
 
 ### (h) Zip
 
@@ -381,19 +380,19 @@ mocks DynamoDB) on the loan rules and the photo-category mapping, and lints the 
 any failure stops the release before AWS is touched. Stage two creates and prints a
 CloudFormation change set for every campus, so the exact resources that will change are
 visible first. Stage three deploys to a canary campus (the pilot, `east`) and runs the
-smoke tests plus the 30-check API suite. Stage four rolls out to the remaining campuses one
+smoke tests plus the 33-check API suite. Stage four rolls out to the remaining campuses one
 at a time, smoke-testing each and stopping at the first failure. If a campus fails its
 tests, the script automatically redeploys the last good commit for that campus (recorded
 in SSM Parameter Store); a failed CloudFormation update is already rolled back by
 CloudFormation. Each site's config.json records the released version, which the smoke tests check.
 
-Future enhancements: QR-code labels for scan-to-borrow and scan-to-return; date-based
-reservations and waiting lists; single sign-on with each campus's identity provider through
+Future enhancements: QR-code labels for scan-to-borrow and scan-to-return; date-based reservations (today a request holds a unit until it
+is returned, so an item with no stock cannot be booked for later dates) and waiting lists; single sign-on with each campus's identity provider through
 Cognito federation; CodePipeline with a manual approval gate and Lambda traffic shifting
 (CodeDeploy canaries) when a full AWS account is available; StackSets for one account per
 campus; and usage analytics with Athena to guide purchasing.
 
-*(≈194 words; recount after editing.)*
+*(≈222 words; recount after editing.)*
 
 ### (q) AI-assisted work
 

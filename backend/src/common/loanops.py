@@ -141,7 +141,7 @@ def request_loan(user, equipment_id: str, request_token: str, start_date: str, d
             if existing:
                 return 200, existing
         if reasons[0] == "ConditionalCheckFailed":
-            raise ApiError(409, "NO_UNITS", "Sorry, no units of this item are available right now.") from exc
+            raise ApiError(409, "NO_UNITS", "Sorry, no units of this item are available.") from exc
         if "TransactionConflict" in reasons:
             raise ApiError(503, "BUSY", "Lots of people are borrowing right now. Please try again.") from exc
         raise
